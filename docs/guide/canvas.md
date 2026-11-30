@@ -22,7 +22,7 @@ The keys are in [Shortcuts](../shortcuts.md).
 - Details: with nothing picked, the Overview at the top level and the shape you are in elsewhere.
 - A payload only a flow step sends sits under the line once, and its tooltip names the step.
 - Links and Source: a web address opens in a new tab. A repo path is text, with a button for each place it opens: **Open** in the VS Code panel (right-click for **Open to the Side**), the editor picked under **Editor** on a page the local server serves (VS Code, Cursor, Windsurf, VSCodium or Zed), the one picked under **File › Open Code In** in the desktop app, and **GitHub** or **GitLab** when `origin` is on one. An exported page off GitHub and GitLab shows the path alone.
-- Source is on shapes, lines, flows (at the foot of the player's card), steps, failure modes and payloads. A file can end in `:42`, and every button opens it at that line.
+- Source is on shapes, lines, flows (at the foot of the player), steps, failure modes and payloads. A file can end in `:42`, and every button opens it at that line.
 - Side panels: they stop at 640 px, wider only for a line of code or a table, and a double-click on the edge resets them. Changing one fits the view again, unless you have zoomed or panned.
 - Screen readers (browser): names, never ids. The side panels are Navigator and Details, and a flow folder is a named group.
 
@@ -30,7 +30,7 @@ The keys are in [Shortcuts](../shortcuts.md).
 
 ## The player
 
-A flow opens with its first step moving, and each step waits at its end.
+The player is a strip across the foot of the canvas, between the panels. A flow opens with its first step moving, and each step waits at its end.
 
 - Back: a moving step plays again, and a second press within 2 seconds goes to the step before. A still step goes there at once.
 - Pause: holds everything where it is, the moving dot, a channel coming in and a shape's state included, and stays on through Back and Next.
@@ -38,7 +38,9 @@ A flow opens with its first step moving, and each step waits at its end.
 - Autoplay (on at first): a finished step goes on to the next, up to the last. It stays on through Back and Next and for every flow, and a comparison pane opens with it off.
 - Repeat (browser, on at first, the arrows with a 1): a moving step plays again 2.5 seconds after it ends. Greyed out on a still step and during Autoplay.
 - The bar goes to any moment of any step. The browser keeps Autoplay, Repeat and the speed for your next visit, and the desktop app keeps Autoplay.
-- The card keeps the size of its tallest step, up to 180 px for the part between the chips and the buttons. A taller step makes the card taller for that step only, up to the canvas, where it scrolls.
+- The strip keeps the size of its tallest step, up to 180 px for the part between the chips and the controls. A taller step makes the strip taller for that step only, up to the canvas, where it scrolls.
+- Hide the step (the arrow at the end of the chips): only the chips and the controls stay. The browser keeps it for your next visit.
+- Under 560 px wide (a phone, a compared pane) the bar has a line of its own above the buttons, and Back, Next and Stop show only their icons.
 - A step on a part of a shape names it: "Scheduler in Core".
 - Recursion: a card per level, a flag on the deepest, and a counter that stays at the end (`↻ 3 deep`).
 - Reduced motion (system setting): nothing moves and every mark stays drawn, a recursion shows only its counter, and a step's text stays the same.
