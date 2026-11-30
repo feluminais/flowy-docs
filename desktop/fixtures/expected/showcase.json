@@ -2075,6 +2075,120 @@
       ]
     },
     {
+      "id": "many-lanes",
+      "name": "Six ways a card payment ends",
+      "view": "structure",
+      "steps": [
+        {
+          "from": "branch-from",
+          "text": "Takes the card payment",
+          "placed": [
+            "branch-from",
+            "branch-from"
+          ],
+          "ends": "Branch · from"
+        },
+        {
+          "from": "branch-from",
+          "to": "branch-a",
+          "text": "Hands the order on",
+          "group": "outcome",
+          "lane": "The card is accepted",
+          "placed": [
+            "branch-from",
+            "branch-a"
+          ],
+          "ends": "Branch · from → Branch · lane A"
+        },
+        {
+          "from": "branch-a",
+          "to": "branch-from",
+          "text": "Confirms it",
+          "group": "outcome",
+          "placed": [
+            "branch-a",
+            "branch-from"
+          ],
+          "ends": "Branch · lane A → Branch · from"
+        },
+        {
+          "from": "branch-from",
+          "to": "branch-b",
+          "text": "Tells the customer",
+          "group": "outcome",
+          "lane": "The card is declined",
+          "placed": [
+            "branch-from",
+            "branch-b"
+          ],
+          "ends": "Branch · from → Branch · lane B"
+        },
+        {
+          "from": "branch-from",
+          "to": "branch-b",
+          "text": "Asks for the code",
+          "group": "outcome",
+          "lane": "The bank asks for a code",
+          "placed": [
+            "branch-from",
+            "branch-b"
+          ],
+          "ends": "Branch · from → Branch · lane B"
+        },
+        {
+          "from": "branch-from",
+          "to": "branch-b",
+          "text": "Gives up waiting",
+          "group": "outcome",
+          "lane": "The code times out",
+          "placed": [
+            "branch-from",
+            "branch-b"
+          ],
+          "ends": "Branch · from → Branch · lane B"
+        },
+        {
+          "from": "branch-from",
+          "to": "branch-b",
+          "text": "Asks for another card",
+          "group": "outcome",
+          "lane": "The card has expired",
+          "placed": [
+            "branch-from",
+            "branch-b"
+          ],
+          "ends": "Branch · from → Branch · lane B"
+        },
+        {
+          "from": "branch-from",
+          "to": "branch-b",
+          "text": "Tries again later",
+          "group": "outcome",
+          "lane": "The bank is down",
+          "placed": [
+            "branch-from",
+            "branch-b"
+          ],
+          "ends": "Branch · from → Branch · lane B"
+        },
+        {
+          "from": "branch-from",
+          "text": "Carries on after the branch",
+          "placed": [
+            "branch-from",
+            "branch-from"
+          ],
+          "ends": "Branch · from"
+        }
+      ],
+      "groups": {
+        "outcome": {
+          "kind": "branch",
+          "text": "Only one lane happens."
+        }
+      }
+    },
+    {
       "id": "open-channels",
       "name": "Every open channel",
       "view": "channels",
@@ -2613,6 +2727,7 @@
     "intercepted-by-name": [],
     "intercepted": [],
     "lost": [],
+    "many-lanes": [],
     "open-channels": [],
     "parallel": [],
     "recurse": [],
