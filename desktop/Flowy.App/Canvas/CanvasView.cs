@@ -136,7 +136,7 @@ internal sealed class CanvasView : Border
     private string _kindKeyFor = "";
     private double _kindKeyLeft = 60;
     private bool _kindKeyAtTop;
-    private bool _kindKeyBesidePlayer;
+    private double _kindKeyLift;
 
     /// <summary>How far in from the left edge the key stands at the foot: clear of the zoom buttons, and of the navigator when it lies over the canvas.</summary>
     public double KindKeyLeft
@@ -160,13 +160,14 @@ internal sealed class CanvasView : Border
         }
     }
 
-    /// <summary>Whether a flow's card lies over the middle of the foot: the key then keeps to the room left of it.</summary>
-    public bool KindKeyBesidePlayer
+    /// <summary>How high the player's strip at the foot is (0 when none shows): the key at the foot stands above it.</summary>
+    public double KindKeyLift
     {
-        get => _kindKeyBesidePlayer;
+        get => _kindKeyLift;
         set
         {
-            _kindKeyBesidePlayer = value;
+            if (_kindKeyLift == value) return;
+            _kindKeyLift = value;
             ArrangeKindKey();
         }
     }
@@ -177,23 +178,18 @@ internal sealed class CanvasView : Border
     /// <summary>The words in the key now, in order, for tests.</summary>
     internal IReadOnlyList<string> KindKeyWords { get; private set; } = [];
 
-    /// <summary>The player card is 520 wide at most (<see cref="PlayerCard"/>) and stands in the middle: the key at the foot ends <see cref="PlayerGap"/> before it begins, as in the browser.</summary>
-    private const double PlayerHalf = 260;
-    private const double PlayerGap = 16;
-
     private void ArrangeKindKey()
     {
         var width = Bounds.Width;
         _kindKey.VerticalAlignment = _kindKeyAtTop ? Avalonia.Layout.VerticalAlignment.Top : Avalonia.Layout.VerticalAlignment.Bottom;
-        _kindKey.Margin = _kindKeyAtTop ? new Thickness(8, 8, 0, 0) : new Thickness(_kindKeyLeft, 0, 0, 16);
+        _kindKey.Margin = _kindKeyAtTop ? new Thickness(8, 8, 0, 0) : new Thickness(_kindKeyLeft, 0, 0, 16 + _kindKeyLift);
         if (width <= 0) return;
-        _kindKey.MaxWidth = KindKeyMaxWidth(width, _kindKeyLeft, _kindKeyAtTop, _kindKeyBesidePlayer);
+        _kindKey.MaxWidth = KindKeyMaxWidth(width, _kindKeyLeft, _kindKeyAtTop);
     }
 
-    /// <summary>How wide the key may be on a canvas <paramref name="width"/> wide, standing <paramref name="left"/> in (past the navigator when it is open): beside a flow's card it ends <see cref="PlayerGap"/> short of the card.</summary>
-    internal static double KindKeyMaxWidth(double width, double left, bool atTop, bool besidePlayer) =>
+    /// <summary>How wide the key may be on a canvas <paramref name="width"/> wide, standing <paramref name="left"/> in (past the navigator when it is open).</summary>
+    internal static double KindKeyMaxWidth(double width, double left, bool atTop) =>
         atTop ? Math.Max(120, width - 8 - 60)
-        : besidePlayer ? Math.Max(190, width / 2 - PlayerHalf - PlayerGap - left)
         : Math.Min(640, Math.Max(120, width - left - 16));
 
     /// <summary>Shows the key for the lines of <paramref name="scene"/>: one swatch and name for each kind drawn now, and the plain line when one is drawn too. Built again only when that changes.</summary>

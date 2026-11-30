@@ -229,11 +229,17 @@ internal sealed partial class ReaderView : Grid, IDisposable
         _player.Play += _playback.TogglePlay;
         _player.Autoplay += _playback.ToggleAuto;
         _player.Clock = _canvas.Clock;
-        // A fit leaves room at the foot for the player's card as tall as the card is (never less than the usual 200, never more than 60% of the canvas), and fits again when the card grows or shrinks.
-        _canvas.PlayerRoom = () => Math.Clamp(_player.Bounds.Height + 40, 200, Math.Max(200, _canvas.Bounds.Height * 0.6));
+        // A fit leaves room at the foot for the player's strip and a little air (at least 80, never more than 60% of the canvas), and fits again when the strip grows or
+        // shrinks. The zoom buttons and the key of the lines sit above it.
+        _canvas.PlayerRoom = () => Math.Clamp(_player.Bounds.Height + 24, 80, Math.Max(80, _canvas.Bounds.Height * 0.6));
         _player.SizeChanged += (_, e) =>
         {
             if (e.HeightChanged) _canvas.Refit();
+            LiftOverPlayer();
+        };
+        _player.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty) LiftOverPlayer();
         };
         // The payload card on a paused dot keeps clear of the player card and the panels that lie over the canvas.
         _canvas.Avoid = () => [.. new Control[] { _player, _panel, _nav }
@@ -685,7 +691,6 @@ internal sealed partial class ReaderView : Grid, IDisposable
         else if (Recording is { } rec) shown = EditGestures.RecordingShown(model, view, rec, LineStyle);
         var line = _side is Side.Line l ? l.Id : null;
         var scene = SceneBuilder.Build(model, view, shown, folder.Problems, new Focus(SelectedBox, line, _hover), new SceneDrawing(LineStyle, line)); // the line picked opens the trunks of its pair
-        _canvas.KindKeyBesidePlayer = flow is not null; // a flow's card lies over the middle of the foot
         _canvas.SetScene(scene, LineStyle, SelectedBoxes);
         // Where shapes stand at this stop, folded from the flow's start and the steps up to it: nothing is stored, so stepping back needs no undo.
         // While the Performance panel is open a run over time sets the states instead (a flow waits behind the panel).

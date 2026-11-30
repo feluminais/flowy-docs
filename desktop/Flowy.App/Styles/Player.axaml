@@ -1,6 +1,13 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- The styles of the player card: PlayerCard loads them (AreaStyles.cs), so no control outside it is checked against them. -->
+  <!-- The strip at the foot of the canvas: a line over it, no corners and no shadow, as wide as the room between the panels. -->
+  <Style Selector=":is(Border).strip">
+    <Setter Property="Background" Value="{DynamicResource BoxBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="16,8,16,10" />
+  </Style>
   <!-- The progress of a flow: a segment a step, filled up to the one shown. -->
   <Style Selector="Border.seg">
     <Setter Property="Background" Value="{DynamicResource LineBrush}" />
