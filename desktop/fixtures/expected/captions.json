@@ -8,7 +8,7 @@
     {
       "kind": "branch",
       "title": "Branch",
-      "text": "Only one lane happens. Each row of the bar is a lane, named for what decides it. The lanes you are not in are hollow on the bar and dashed on the canvas."
+      "text": "Only one lane happens. The box holds the lane you are in, and its chip lists every lane. The lanes you are not in are dashed on the canvas."
     },
     {
       "kind": "parallel",
@@ -18,7 +18,7 @@
     {
       "kind": null,
       "title": "The bar",
-      "text": "One cell for each stop, and a row for each lane of a branch. A box holds the stops of each group, and the line under it says what the group is. Point at one for more."
+      "text": "One cell for each stop. A box holds the stops of each group, and the line under it says what the group is. Point at one for more."
     },
     {
       "kind": null,
@@ -508,7 +508,579 @@
             "maybe": false
           }
         ]
-      }
+      },
+      "lanes": [
+        {
+          "group": 2,
+          "byStop": [
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "on"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ]
+          ]
+        },
+        {
+          "group": 7,
+          "byStop": [
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "on"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "next"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "on"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "on"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "",
+                "steps": 1,
+                "first": 9,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 10,
+                "state": "done"
+              },
+              {
+                "name": "A",
+                "steps": 1,
+                "first": 11,
+                "state": "done"
+              }
+            ]
+          ]
+        }
+      ]
     },
     {
       "id": "blankish",
@@ -602,7 +1174,46 @@
             "maybe": false
           }
         ]
-      }
+      },
+      "lanes": [
+        {
+          "group": 0,
+          "byStop": [
+            [
+              {
+                "name": "ok",
+                "steps": 1,
+                "first": 1,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "ok",
+                "steps": 1,
+                "first": 1,
+                "state": "on"
+              }
+            ],
+            [
+              {
+                "name": "ok",
+                "steps": 1,
+                "first": 1,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "ok",
+                "steps": 1,
+                "first": 1,
+                "state": "done"
+              }
+            ]
+          ]
+        }
+      ]
     },
     {
       "id": "capture-payment",
@@ -648,7 +1259,8 @@
           }
         ],
         "brackets": []
-      }
+      },
+      "lanes": []
     },
     {
       "id": "numbered",
@@ -711,7 +1323,8 @@
           }
         ],
         "brackets": []
-      }
+      },
+      "lanes": []
     },
     {
       "id": "ok",
@@ -869,7 +1482,98 @@
             "maybe": false
           }
         ]
-      }
+      },
+      "lanes": [
+        {
+          "group": 1,
+          "byStop": [
+            [
+              {
+                "name": "Card accepted",
+                "steps": 2,
+                "first": 2,
+                "state": "next"
+              },
+              {
+                "name": "Card declined",
+                "steps": 1,
+                "first": 4,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Card accepted",
+                "steps": 2,
+                "first": 2,
+                "state": "next"
+              },
+              {
+                "name": "Card declined",
+                "steps": 1,
+                "first": 4,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Card accepted",
+                "steps": 2,
+                "first": 2,
+                "state": "on"
+              },
+              {
+                "name": "Card declined",
+                "steps": 1,
+                "first": 4,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Card accepted",
+                "steps": 2,
+                "first": 2,
+                "state": "on"
+              },
+              {
+                "name": "Card declined",
+                "steps": 1,
+                "first": 4,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Card accepted",
+                "steps": 2,
+                "first": 2,
+                "state": "done"
+              },
+              {
+                "name": "Card declined",
+                "steps": 1,
+                "first": 4,
+                "state": "on"
+              }
+            ],
+            [
+              {
+                "name": "Card accepted",
+                "steps": 2,
+                "first": 2,
+                "state": "done"
+              },
+              {
+                "name": "Card declined",
+                "steps": 1,
+                "first": 4,
+                "state": "done"
+              }
+            ]
+          ]
+        }
+      ]
     },
     {
       "id": "shapes",
@@ -1130,7 +1834,179 @@
             "maybe": false
           }
         ]
-      }
+      },
+      "lanes": [
+        {
+          "group": 2,
+          "byStop": [
+            [
+              {
+                "name": "A courier is wanted",
+                "steps": 1,
+                "first": 5,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "A courier is wanted",
+                "steps": 1,
+                "first": 5,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "A courier is wanted",
+                "steps": 1,
+                "first": 5,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "A courier is wanted",
+                "steps": 1,
+                "first": 5,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "A courier is wanted",
+                "steps": 1,
+                "first": 5,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "A courier is wanted",
+                "steps": 1,
+                "first": 5,
+                "state": "on"
+              }
+            ],
+            [
+              {
+                "name": "A courier is wanted",
+                "steps": 1,
+                "first": 5,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A courier is wanted",
+                "steps": 1,
+                "first": 5,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A courier is wanted",
+                "steps": 1,
+                "first": 5,
+                "state": "done"
+              }
+            ],
+            [
+              {
+                "name": "A courier is wanted",
+                "steps": 1,
+                "first": 5,
+                "state": "done"
+              }
+            ]
+          ]
+        },
+        {
+          "group": 5,
+          "byStop": [
+            [
+              {
+                "name": "Last",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Last",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Last",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Last",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Last",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Last",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Last",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Last",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Last",
+                "steps": 1,
+                "first": 9,
+                "state": "next"
+              }
+            ],
+            [
+              {
+                "name": "Last",
+                "steps": 1,
+                "first": 9,
+                "state": "on"
+              }
+            ]
+          ]
+        }
+      ]
     }
   ]
 }

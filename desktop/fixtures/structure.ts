@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { captionOf, LEGEND, progressOf } from '../../src/core/captions.ts'
+import { captionOf, laneRows, LEGEND, progressOf } from '../../src/core/captions.ts'
 import { otherLaneSteps, runsOf, stopIndexOf, stopsOf } from '../../src/core/structure.ts'
 import { loadState } from '../../src/node/files.ts'
 
@@ -29,7 +29,11 @@ export async function dumpCaptions(): Promise<unknown> {
     legend: LEGEND,
     flows: Object.entries(state.flows).map(([id, flow]) => {
       const stops = stopsOf(flow)
-      return { id, captions: stops.map(stop => captionOf(flow, stop)), progress: progressOf(flow, stops) }
+      const progress = progressOf(flow, stops)
+      const branches = progress.brackets.flatMap((b, g) => (b.kind === 'branch' ? [g] : []))
+      // The lane list of each branch at every stop, so the state of each lane is pinned before, in and after the branch.
+      const lanes = branches.map(g => ({ group: g, byStop: stops.map((_, k) => laneRows(progress, g, k)) }))
+      return { id, captions: stops.map(stop => captionOf(flow, stop)), progress, lanes }
     }),
   }
 }

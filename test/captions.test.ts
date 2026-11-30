@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { captionOf, LEGEND, progressOf } from '../src/core/captions.ts'
+import { captionOf, laneRows, LEGEND, progressOf } from '../src/core/captions.ts'
 import type { Flow, Step } from '../src/core/model.ts'
 import { otherLaneSteps, stopIndexOf, stopsOf } from '../src/core/structure.ts'
 
@@ -101,4 +101,23 @@ test('the legend names each kind of group and the two things that are not groups
   assert.deepEqual(LEGEND.map(r => r.kind), ['repeat', 'branch', 'parallel', null, null])
   assert.deepEqual(LEGEND.map(r => r.title), ['Repeat', 'Branch', 'Same time', 'The bar', 'The label on a line'])
   for (const row of LEGEND) assert.ok(row.text.length > 30 && !/at once/i.test(row.text), row.title)
+})
+
+test('laneRows gives each lane of a branch its steps, its first stop and whether it has played', () => {
+  const stops = stopsOf(example)
+  const progress = progressOf(example, stops)
+  const branch = progress.brackets.findIndex(b => b.kind === 'branch')
+  assert.deepEqual(laneRows(progress, branch, 4), [
+    { name: 'Card accepted', steps: 2, first: 2, state: 'done' },
+    { name: 'Card declined', steps: 1, first: 4, state: 'on' },
+  ])
+  assert.deepEqual(laneRows(progress, branch, 2).map(r => r.state), ['on', 'next'])
+  assert.deepEqual(laneRows(progress, branch, 0).map(r => r.state), ['next', 'next'])
+  assert.deepEqual(laneRows(progress, branch, stops.length - 1).map(r => r.state), ['done', 'done'])
+})
+
+test('the legend says the box holds the lane you are in and its chip lists every lane', () => {
+  const text = (title: string) => LEGEND.find(r => r.title === title)?.text
+  assert.equal(text('Branch'), 'Only one lane happens. The box holds the lane you are in, and its chip lists every lane. The lanes you are not in are dashed on the canvas.')
+  assert.equal(text('The bar'), 'One cell for each stop. A box holds the stops of each group, and the line under it says what the group is. Point at one for more.')
 })
