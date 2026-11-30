@@ -51,7 +51,7 @@ export function LaneChip({ rows, onPick }: { rows: LaneRow[]; onPick: (stop: num
   return (
     <>
       <button ref={chip} className="chip lane-chip" aria-haspopup="listbox" aria-expanded={open} title="Lanes" onClick={() => setOpen(o => !o)}>
-        <GitFork size={12} /><span className="lane-name">{rows[on]?.name ?? ''}</span><span className="lane-of">{on + 1} of {rows.length}</span><ChevronUp size={12} />
+        <GitFork size={12} /><span className="lane-label">{rows[on]?.name ?? ''}</span><span className="lane-of">{on + 1} of {rows.length}</span><ChevronUp size={12} />
       </button>
       {open && (
         <ul ref={list} className="lane-list" role="listbox" aria-label="Lanes" onKeyDown={onListKey}>
@@ -63,7 +63,7 @@ export function LaneChip({ rows, onPick }: { rows: LaneRow[]; onPick: (stop: num
                   pick(r)
                 }
               }}>
-              <i aria-hidden="true" /><span className="lane-name">{r.name}</span><span className="lane-steps">{stepsWord(r.steps)}</span>
+              <i aria-hidden="true" /><span className="lane-label">{r.name}</span><span className="lane-steps">{stepsWord(r.steps)}</span>
             </li>
           ))}
         </ul>

@@ -123,7 +123,7 @@ test('Escape closes the lane list and the flow stays open', async ({ page }) => 
 
 test('Long lane names end in an ellipsis on the chip', async ({ page }) => {
   await openAt(page, 'twenty', 1)
-  const name = chip(page).locator('.lane-name')
+  const name = chip(page).locator('.lane-label')
   expect(await name.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true)
   const one = await chip(page).evaluate(e => parseFloat(getComputedStyle(e).lineHeight))
   expect((await chip(page).boundingBox())!.height).toBeLessThanOrEqual(one + 6)
@@ -132,4 +132,18 @@ test('Long lane names end in an ellipsis on the chip', async ({ page }) => {
 test('The lanes no longer show as tabs on the card', async ({ page }) => {
   await openAt(page, 'six', 3)
   await expect(player(page).locator('.tabs')).toHaveCount(0)
+})
+
+test.describe('in a comparison', () => {
+  test.use({ viewport: { width: 1100, height: 800 } }) // the panes side by side, each under 560 wide
+  test("A compared pane's strip is narrow: its bar is on its own line", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('flowy.autoplay', 'off'))
+    await page.goto(`${site.url}#root/compare/six/twenty`)
+    const pane = page.locator('.pane .player').first()
+    await pane.waitFor()
+    const bar = (await pane.locator('.progress').boundingBox())!
+    const next = pane.getByRole('button', { name: 'Next' })
+    expect(bar.y + bar.height).toBeLessThanOrEqual((await next.boundingBox())!.y)
+    expect((await next.locator('.word').boundingBox())!.width).toBeLessThanOrEqual(1)
+  })
 })

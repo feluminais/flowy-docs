@@ -339,10 +339,10 @@ export function frameNode(name: string, rects: Rect[], onOpen?: () => void): Fra
 export const PLAYER_ROOM = 200
 
 /**
- * The room a fit leaves at the bottom for the player's card, `card` tall: the card, the 24px under it and a little air, but never less than PLAYER_ROOM (a short card keeps the room it always had)
- * and never more than 60% of the canvas, which is `canvas` tall (a card taller than that covers some of the diagram, as it always has).
+ * The room a fit leaves at the bottom for the player's strip, docked at the foot of the canvas and `card` tall: the strip and a little air, at least 80, and never more than 60% of the
+ * canvas, which is `canvas` tall (a strip taller than that covers some of the diagram).
  */
-export const roomForCard = (card: number, canvas: number): number => Math.max(PLAYER_ROOM, Math.min(card + 40, Math.floor(canvas * 0.6)))
+export const roomForCard = (card: number, canvas: number): number => Math.max(80, Math.min(card + 24, Math.floor(canvas * 0.6)))
 
 /**
  * What fitView is given: room for the details panel (right) and the navigator (left), each as wide as it is or 0 when closed, and for the flow player: true for the usual room, or the pixels

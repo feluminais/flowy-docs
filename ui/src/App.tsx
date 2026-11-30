@@ -531,6 +531,7 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
           {flow && stop && caption && progress && (
             <Player model={model} flow={flow} stops={stops} stop={stopIndex} ends={shown?.ends ?? []} caption={caption} progress={progress} marks={marksHere} channels={channelKinds} showsPause={showsPause} moving={moving}
               trail={trail} clock={clock} speed={speed} onSpeed={setSpeed} scrub={scrub} onStep={stepTo} onPlay={togglePlay} onReplay={replay} repeat={repeat} onRepeat={toggleRepeat} autoplay={autoplay} onAutoplay={toggleAutoplay} onStop={() => setPlaying(undefined)} onOpenFlow={openLinked} onBack={goBack}
+              inset={{ left: nav ? navWidth : 0, right: detailsOpen ? detailsWidth : 0 }}
               compare={{ off: compareOff(model, editing), open: picking, onToggle: () => setPicking(open => !open),
                 picker: playing ? <ComparePicker model={model} id={playing.flow} onPick={id => openCompare(playing.flow, id)} onClose={() => setPicking(false)} /> : null }} />
           )}

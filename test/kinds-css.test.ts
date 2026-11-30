@@ -53,9 +53,11 @@ test("the dash-dot of an extension point is core's, and a lit line (not one of s
   assert.equal(valueOf(rulesFor(loaded)[0].body, 'stroke-dasharray'), 'none', 'under traffic the pattern is solid and the marks stay')
 })
 
-test("beside a flow's card the key stops 16px short of the card's 460, and with the navigator open it gives up the navigator's width as well as its own start", () => {
-  const room = (selector: string) => valueOf(rulesFor(selector).at(-1)!.body, 'max-width')
-  assert.equal(room('.kind-key.beside-player'), 'max(190px, calc(50% - 230px - 16px - 60px))')
-  assert.equal(room('.canvas.nav .kind-key.beside-player'), 'max(190px, calc(50% - 230px - 16px - 60px - var(--nav-w)))')
-  assert.equal(valueOf(rulesFor('.player')[0].body, 'width'), 'min(460px, calc(100% - 32px))', 'the card is as wide as the key assumes')
+test("the flow player is a strip at the canvas's foot, and the key and the zoom buttons sit above it", () => {
+  const strip = rulesFor('.player')[0].body
+  assert.equal(valueOf(strip, 'bottom'), '0')
+  assert.equal(valueOf(strip, 'left'), '0')
+  assert.equal(valueOf(strip, 'right'), '0')
+  assert.equal(valueOf(rulesFor('.kind-key.above-player').at(-1)!.body, 'bottom'), 'calc(var(--player-h, 0px) + 16px)')
+  assert.equal(valueOf(rulesFor('.canvas .react-flow__controls')[0].body, 'margin-bottom'), 'calc(16px + var(--player-h, 0px))')
 })
