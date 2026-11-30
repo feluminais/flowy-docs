@@ -5,7 +5,7 @@ import { SHAPE_DEFS } from '../src/core/look.ts'
 import { emptyModel } from '../src/core/model.ts'
 import type { Model } from '../src/core/model.ts'
 import { computeView } from '../src/core/views.ts'
-import { arrange, BOX, depthIn, fitOptions, focusEdges, frameAround, frameNode, lineEnds, loopAround, membersOf, panIntoView, PANEL, ports, tangle, toGraph, untangle } from '../ui/src/graph.ts'
+import { arrange, BOX, depthIn, fitOptions, focusEdges, frameAround, frameNode, lineEnds, loopAround, membersOf, panIntoView, PANEL, ports, roomForCard, tangle, toGraph, untangle } from '../ui/src/graph.ts'
 import type { Region } from '../ui/src/graph.ts'
 import { shop } from './fixtures.ts'
 
@@ -414,4 +414,10 @@ test("a loop pipe leaves and re-enters the shape's own outline, on its right", (
   const diamond = numbers(loopAround(box, [[100, 1], [199, 36], [100, 71], [1, 36]]))
   assert.ok(diamond[0] > 100 && diamond[0] < 199 && diamond[6] > 100 && diamond[6] < 199, 'both ends are on the diamond, not on the box')
   assert.ok(diamond[1] < diamond[7], 'it starts above where it ends')
+})
+
+test('roomForCard leaves the docked strip its height and a little air, never less than 80 and never more than 60% of the canvas', () => {
+  assert.equal(roomForCard(120, 800), 144)
+  assert.equal(roomForCard(40, 800), 80)
+  assert.equal(roomForCard(700, 800), 480)
 })

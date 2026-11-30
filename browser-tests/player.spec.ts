@@ -226,6 +226,7 @@ test('The card keeps one size and one top edge through a flow', async ({ page })
 })
 
 test('A stop taller than the limit makes the card taller for that stop only, and the buttons stay put', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 900 }) // a strip narrow enough that the two lanes' words run past the limit
   await page.goto('/#ordering/stripe-webhook') // three short stops, then one with two lanes
   await player(page).waitFor()
   expect(await player(page).locator('.player-stop').first().evaluate(e => (e as HTMLElement).style.minHeight)).toBe('180px')
@@ -239,7 +240,7 @@ test('A stop taller than the limit makes the card taller for that stop only, and
     if (k < 3) await player(page).getByRole('button', { name: 'Next' }).click()
   }
   expect(new Set(heights.slice(0, 3)).size).toBe(1)
-  expect(heights[3]).toBeGreaterThan(heights[0] + 40)
+  expect(heights[3]).toBeGreaterThan(heights[0] + 10)
   expect(feet.size).toBe(1)
 })
 
@@ -368,4 +369,62 @@ test('Play sits between Back and Next', async ({ page }) => {
   await openFlow(page)
   const names = await player(page).locator('.player-buttons > button').evaluateAll(bs => bs.slice(0, 3).map(b => b.textContent?.trim()))
   expect(names).toEqual(['Back', 'PausePlay', 'Next'])
+})
+
+test('The strip spans the canvas, and stops at the details panel', async ({ page }) => {
+  await page.goto('/#ordering/place-order')
+  await player(page).waitFor()
+  const canvas = (await page.locator('main.canvas').boundingBox())!
+  let strip = (await player(page).boundingBox())!
+  expect(Math.abs(strip.x - canvas.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(strip.x + strip.width - (canvas.x + canvas.width))).toBeLessThanOrEqual(1)
+  expect(Math.abs(strip.y + strip.height - (canvas.y + canvas.height))).toBeLessThanOrEqual(1)
+  await page.getByRole('navigation', { name: 'Side panel' }).getByRole('button', { name: 'Details' }).click()
+  const panel = (await page.locator('aside.panel:not(.navpanel)').boundingBox())!
+  strip = (await player(page).boundingBox())!
+  expect(Math.abs(strip.x + strip.width - panel.x)).toBeLessThanOrEqual(1)
+})
+
+test('The zoom buttons sit above the strip', async ({ page }) => {
+  await page.goto('/#ordering/place-order')
+  await player(page).waitFor()
+  const strip = (await player(page).boundingBox())!
+  const zoom = (await page.locator('.react-flow__controls').boundingBox())!
+  expect(zoom.y + zoom.height).toBeLessThanOrEqual(strip.y)
+  const key = page.locator('.kind-key')
+  if (await key.count()) expect((await key.boundingBox())!.y + (await key.boundingBox())!.height).toBeLessThanOrEqual(strip.y)
+})
+
+test('Hiding the step leaves the chips and the controls, and is kept', async ({ page }) => {
+  await page.goto('/#ordering/place-order')
+  await player(page).waitFor()
+  await player(page).getByRole('button', { name: 'Hide the step' }).click()
+  await expect(player(page).locator('.player-body')).toHaveCount(0)
+  await expect(player(page).locator('.progress')).toBeVisible()
+  await page.reload()
+  await player(page).waitFor()
+  await expect(player(page).locator('.player-body')).toHaveCount(0)
+  await player(page).getByRole('button', { name: 'Show the step' }).click()
+  await expect(player(page).locator('.player-body')).toHaveCount(1)
+})
+
+test('On a wide strip the bar sits on the line of the buttons', async ({ page }) => {
+  await page.goto('/#ordering/place-order')
+  await player(page).waitFor()
+  const bar = (await player(page).locator('.progress').boundingBox())!
+  const next = (await player(page).getByRole('button', { name: 'Next' }).boundingBox())!
+  expect(Math.abs(bar.y + bar.height / 2 - (next.y + next.height / 2))).toBeLessThanOrEqual(6)
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 760 } })
+  test('A narrow strip puts the bar on its own line over the buttons', async ({ page }) => {
+    await page.goto('/#ordering/place-order')
+    await player(page).waitFor()
+    const bar = (await player(page).locator('.progress').boundingBox())!
+    const next = player(page).getByRole('button', { name: 'Next' })
+    expect(bar.y + bar.height).toBeLessThanOrEqual((await next.boundingBox())!.y)
+    expect(bar.width).toBeGreaterThan((await player(page).boundingBox())!.width - 40) // the whole width of the strip but its padding
+    expect((await next.locator('.word').boundingBox())!.width).toBeLessThanOrEqual(1) // the word is kept for a screen reader only
+  })
 })

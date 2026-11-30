@@ -20,7 +20,7 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, 
 import { SPEEDS } from './clock.ts'
 import type { PlayerClock, Speed } from './clock.ts'
 import type { ReactNode } from 'react'
-import { ArrowLeft, StepBack, StepForward, ArrowsSplit, Close, Columns, GitFork, Help, Autoplay, Pause, Play, Repeat, RepeatStep, Route } from './icons.tsx'
+import { ArrowLeft, StepBack, StepForward, ArrowsSplit, ChevronDown, ChevronUp, Close, Columns, GitFork, Help, Autoplay, Pause, Play, Repeat, RepeatStep, Route } from './icons.tsx'
 import { ChannelKey } from './Channels.tsx'
 import { StateKey } from './states.tsx'
 import { usePref } from './store.ts'
@@ -39,6 +39,8 @@ function letGo(e: ReactMouseEvent<HTMLDivElement>) {
 
 /** Where the legend's open or closed is kept, so it is as last time. Storage may be blocked or empty: the legend then starts closed. */
 const LEGEND_KEY = 'flowy.legend'
+/** Where it is kept whether the strip shows the step or only its chips and controls. */
+const FOLD_KEY = 'flowy.playerFold'
 
 type Props = {
   model: Model
@@ -81,6 +83,8 @@ type Props = {
   onStop?: () => void
   onOpenFlow?: (id: string) => void
   onBack?: () => void
+  /** The room the panels take at the canvas's sides, in pixels: the strip spans the canvas between them. */
+  inset?: { left: number; right: number }
 }
 
 type Scrub = { start: () => void; to: (stop: number, fraction: number) => void; end: () => void }
@@ -248,8 +252,9 @@ const RESERVE_MOST = 300
 const RESERVE_BODY_MOST = 180
 
 /** The chips over the card's body: the flow, the step and the group it is in, then Compare and the legend's button. */
-function Chips({ flow, stop, count, caption, kind, progress, compare, legend, grouped, onLegend, onStep, minHeight }: {
-  flow: Flow; stop: number; count: number; caption: Caption; kind: GroupKind | undefined; progress: Progress; compare?: Props['compare']; legend: boolean; grouped: boolean; onLegend: () => void; onStep: (stop: number) => void; minHeight?: number
+function Chips({ flow, stop, count, caption, kind, progress, compare, legend, grouped, onLegend, onStep, fold, minHeight }: {
+  flow: Flow; stop: number; count: number; caption: Caption; kind: GroupKind | undefined; progress: Progress; compare?: Props['compare']; legend: boolean; grouped: boolean; onLegend: () => void; onStep: (stop: number) => void
+  fold: { folded: boolean; onFold: () => void }; minHeight?: number
 }) {
   const GroupIcon = kind === undefined ? undefined : KIND_ICON[kind]
   // A stop in a branch has the lane chip in place of the group's words: its lane, of how many, and the list of every lane.
@@ -267,14 +272,17 @@ function Chips({ flow, stop, count, caption, kind, progress, compare, legend, gr
       {grouped && (
         <button className="help" aria-label="Key" title="Key" aria-pressed={legend} onClick={onLegend}><Help size={15} /></button>
       )}
+      <button className="fold" aria-label={fold.folded ? 'Show the step' : 'Hide the step'} title={fold.folded ? 'Show the step' : 'Hide the step'} onClick={fold.onFold}>
+        {fold.folded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+      </button>
     </div>
   )
 }
 
-type BodyProps = Pick<Props, 'model' | 'flow' | 'stops' | 'stop' | 'ends' | 'caption' | 'progress' | 'marks' | 'channels' | 'changes' | 'clock' | 'scrub' | 'onOpenFlow'> & { legend: boolean; grouped: boolean }
+type BodyProps = Pick<Props, 'model' | 'flow' | 'stops' | 'stop' | 'ends' | 'caption' | 'progress' | 'marks' | 'channels' | 'onOpenFlow'> & { legend: boolean; grouped: boolean }
 
-/** What the card shows of one stop between its chips and its buttons: the legend, the group's words, the bar, the keys and each step. */
-function StopBody({ model, flow, stops, stop, ends, caption, progress, marks, channels, changes, clock, scrub, legend, grouped, onOpenFlow }: BodyProps) {
+/** What the strip shows of one stop between its chips and its controls: the legend, the group's words, the keys and each step. */
+function StopBody({ model, flow, stops, stop, ends, caption, marks, channels, legend, grouped, onOpenFlow }: BodyProps) {
   const here = stops[stop]
   return (
     <>
@@ -292,7 +300,6 @@ function StopBody({ model, flow, stops, stop, ends, caption, progress, marks, ch
         </dl>
       )}
       {caption.text !== '' && <p className="group-text">{caption.text}</p>}
-      <Bar progress={progress} now={stop} stops={stops} changes={changes} clock={clock} scrub={scrub} />
       <StateKey marks={marks} />
       <ChannelKey kinds={channels} />
       {here.steps.map((i, n) => {
@@ -366,15 +373,19 @@ function useReserve(section: RefObject<HTMLElement | null>, count: number, deps:
 }
 
 /**
- * The flow player's card: where you are, the group you are in, what happens at this stop (one block a step), and the buttons. It keeps the size of its tallest stop
- * (see useReserve), so its edge and its buttons stay put as the flow plays.
+ * The flow player: a strip docked at the foot of the canvas, as wide as the room between the panels. Its chips say where you are and the group you are in; under them what
+ * happens at this stop (one block a step, which the fold button hides), then one line of controls with the bar. The step part keeps the size of its tallest stop (see
+ * useReserve), so the controls stay put as the flow plays.
  */
-export function Player({ model, flow, stops, stop, ends, caption, progress, marks, channels, showsPause, moving, repeat, autoplay, trail, changes, compare, clock, speed, onSpeed, scrub, onStep, onPlay, onReplay, onRepeat, onAutoplay, onStop, onOpenFlow, onBack }: Props) {
+export function Player({ model, flow, stops, stop, ends, caption, progress, marks, channels, showsPause, moving, repeat, autoplay, trail, changes, compare, clock, speed, onSpeed, scrub, onStep, onPlay, onReplay, onRepeat, onAutoplay, onStop, onOpenFlow, onBack, inset }: Props) {
   const here = stops[stop]
   const [legendPref, setLegendPref] = usePref(LEGEND_KEY, 'closed')
   const legend = legendPref === 'open'
   const grouped = progress.brackets.length > 0 // the legend explains groups, so a flow with none has no button
   const toggleLegend = () => setLegendPref(legend ? 'closed' : 'open')
+  const [foldPref, setFoldPref] = usePref(FOLD_KEY, 'open')
+  const folded = foldPref === 'folded'
+  const fold = { folded, onFold: () => setFoldPref(folded ? 'open' : 'folded') }
   const body = useRef<HTMLDivElement>(null)
   const section = useRef<HTMLElement>(null)
   const { measure, measuring, reserve } = useReserve(section, stops.length, [model, flow, stops, legend, ends])
@@ -386,30 +397,34 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
     if (moving && (!again || stop === 0)) onReplay()
     else onStep(stop - 1)
   }
-  const shared = { model, flow, stops, ends, progress, changes, clock, scrub, legend, grouped, onOpenFlow }
+  const shared = { model, flow, stops, ends, progress, legend, grouped, onOpenFlow }
   return (
-    <section className="player" aria-live="polite" ref={section}>
+    <section className="player" aria-live="polite" ref={section} style={inset && { left: inset.left, right: inset.right }}>
       {trail && onBack && <button className="trail" onClick={onBack}><ArrowLeft size={14} />Back to “{trail.name}”, step {trail.step}</button>}
-      <Chips flow={flow} stop={stop} count={stops.length} caption={caption} kind={here.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} onStep={onStep} minHeight={reserve?.chips} />
-      <div className="player-body" ref={body}>
-        <div className="player-stop" style={reserve ? { minHeight: reserve.body } : undefined}>
-          <StopBody {...shared} stop={stop} caption={caption} marks={marks} channels={channels} />
+      <Chips flow={flow} stop={stop} count={stops.length} caption={caption} kind={here.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} onStep={onStep} fold={fold} minHeight={reserve?.chips} />
+      {!folded && (
+        <div className="player-body" ref={body}>
+          <div className="player-stop" style={reserve ? { minHeight: reserve.body } : undefined}>
+            <StopBody {...shared} stop={stop} caption={caption} marks={marks} channels={channels} />
+          </div>
         </div>
-      </div>
-      <div className="player-buttons" onClick={letGo}>
-        <button disabled={stop === 0 && !moving} title={backTip(stop, moving)} onClick={back}><StepBack size={16} />Back</button>
+      )}
+      {/* One line: the steps, the bar, then how it plays. A narrow strip puts the bar on a line of its own above the buttons, and keeps their words for a screen reader. */}
+      <div className="player-buttons player-controls" onClick={letGo}>
+        <button disabled={stop === 0 && !moving} title={backTip(stop, moving)} onClick={back}><StepBack size={16} /><span className="word">Back</span></button>
         {/* Play and Pause are one button as wide as its longer word, and Repeat stays greyed out on a step that doesn't move, so the row never reflows. */}
         <button onClick={onPlay} title={showsPause ? 'Pause (Space)' : 'Play (Space)'}>
           {showsPause ? <Pause size={16} /> : <Play size={16} />}
           <span className="same-width"><span className={showsPause ? undefined : 'ghost'} aria-hidden={!showsPause}>Pause</span><span className={showsPause ? 'ghost' : undefined} aria-hidden={showsPause}>Play</span></span>
         </button>
-        <button disabled={stop === stops.length - 1} onClick={() => onStep(stop + 1)}><StepForward size={16} />Next</button>
+        <button disabled={stop === stops.length - 1} onClick={() => onStep(stop + 1)}><StepForward size={16} /><span className="word">Next</span></button>
+        <Bar progress={progress} now={stop} stops={stops} changes={changes} clock={clock} scrub={scrub} />
         <button aria-label="Autoplay" aria-pressed={autoplay} title="Autoplay (A)" onClick={onAutoplay}><Autoplay size={16} /></button>
         <button aria-label="Repeat" aria-pressed={repeat} disabled={!moving || autoplay} title={!moving ? STILL : autoplay ? 'Autoplay is on' : repeat ? 'Repeating: plays again after a rest' : 'Repeat: play again after a rest'} onClick={onRepeat}><RepeatStep size={16} /></button>
         <div className="speed" role="group" aria-label="Speed" title="Speed (S)">
           {SPEEDS.map(s => <button key={s} aria-pressed={speed === s} onClick={() => onSpeed(s)}>{s}×</button>)}
         </div>
-        <button disabled={onStop === undefined} title={onStop === undefined ? 'Close the comparison to stop' : undefined} onClick={onStop}><Close size={16} />Stop</button>
+        <button disabled={onStop === undefined} title={onStop === undefined ? 'Close the comparison to stop' : undefined} onClick={onStop}><Close size={16} /><span className="word">Stop</span></button>
       </div>
       {compare?.open && compare.picker}
       {/* Every stop out of sight, for useReserve: here only until it is measured, before anything is painted. */}
@@ -419,7 +434,7 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
             const at = k === stop ? caption : captionOf(flow, s)
             return (
               <div key={k}>
-                <Chips flow={flow} stop={k} count={stops.length} caption={at} kind={s.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} onStep={onStep} />
+                <Chips flow={flow} stop={k} count={stops.length} caption={at} kind={s.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} onStep={onStep} fold={fold} />
                 <div className="player-stop">
                   <StopBody {...shared} stop={k} caption={at} marks={k === stop ? marks : marksOf(model, statesAt(flow, stops, k))} channels={k === stop ? channels : kindsOf(channelsAt(flow, stops, k))} />
                 </div>
