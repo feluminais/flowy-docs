@@ -24,6 +24,7 @@ import { ArrowLeft, StepBack, StepForward, ArrowsSplit, Close, Columns, GitFork,
 import { ChannelKey } from './Channels.tsx'
 import { StateKey } from './states.tsx'
 import { usePref } from './store.ts'
+import { LaneChip } from './LaneList.tsx'
 
 /** The icon of a kind of group, in the chip, the bracket and the mark on the canvas. */
 export const KIND_ICON = { repeat: Repeat, branch: GitFork, parallel: ArrowsSplit } as const satisfies Record<GroupKind, unknown>
@@ -236,17 +237,6 @@ function Bar({ progress, now, stops, changes, clock, scrub }: { progress: Progre
   )
 }
 
-/**
- * Scrolls `box` the least it takes to show `item`, which is in it, and `below` pixels under it. Only `box` moves: scrollIntoView would move the
- * card and the canvas behind it too.
- */
-function inView(box: HTMLElement, item: HTMLElement, below = 0) {
-  const b = box.getBoundingClientRect()
-  const i = item.getBoundingClientRect()
-  if (i.top < b.top) box.scrollTop -= b.top - i.top
-  else if (i.bottom + below > b.bottom) box.scrollTop += i.bottom + below - b.bottom
-}
-
 /** The stops a card measures to keep the size of its tallest; a longer flow keeps the card as each stop draws it. */
 const RESERVE_MOST = 300
 
@@ -258,15 +248,19 @@ const RESERVE_MOST = 300
 const RESERVE_BODY_MOST = 180
 
 /** The chips over the card's body: the flow, the step and the group it is in, then Compare and the legend's button. */
-function Chips({ flow, stop, count, caption, kind, compare, legend, grouped, onLegend, minHeight }: {
-  flow: Flow; stop: number; count: number; caption: Caption; kind: GroupKind | undefined; compare?: Props['compare']; legend: boolean; grouped: boolean; onLegend: () => void; minHeight?: number
+function Chips({ flow, stop, count, caption, kind, progress, compare, legend, grouped, onLegend, onStep, minHeight }: {
+  flow: Flow; stop: number; count: number; caption: Caption; kind: GroupKind | undefined; progress: Progress; compare?: Props['compare']; legend: boolean; grouped: boolean; onLegend: () => void; onStep: (stop: number) => void; minHeight?: number
 }) {
   const GroupIcon = kind === undefined ? undefined : KIND_ICON[kind]
+  // A stop in a branch has the lane chip in place of the group's words: its lane, of how many, and the list of every lane.
+  const group = kind === 'branch' ? progress.cells.find(c => c.stop === stop)?.group ?? -1 : -1
   return (
     <div className="chips" style={minHeight ? { minHeight } : undefined}>
       <Chip icon={Play}>{flow.name}</Chip>
       <Chip kind="accent">Step {stop + 1} of {count}</Chip>
-      {caption.chip !== '' && <Chip icon={GroupIcon}>{caption.chip}</Chip>}
+      {group >= 0
+        ? <LaneChip rows={laneRows(progress, group, stop)} onPick={onStep} />
+        : caption.chip !== '' && <Chip icon={GroupIcon}>{caption.chip}</Chip>}
       {compare && (
         <button className="compare-btn" data-compare-toggle aria-pressed={compare.open} disabled={compare.off !== undefined} title={compare.off ?? 'Compare with another flow (C)'} onClick={compare.onToggle}><Columns size={14} />Compare</button>
       )}
@@ -279,7 +273,7 @@ function Chips({ flow, stop, count, caption, kind, compare, legend, grouped, onL
 
 type BodyProps = Pick<Props, 'model' | 'flow' | 'stops' | 'stop' | 'ends' | 'caption' | 'progress' | 'marks' | 'channels' | 'changes' | 'clock' | 'scrub' | 'onOpenFlow'> & { legend: boolean; grouped: boolean }
 
-/** What the card shows of one stop between its chips and its buttons: the legend, the group's tabs and words, the bar, the keys and each step. */
+/** What the card shows of one stop between its chips and its buttons: the legend, the group's words, the bar, the keys and each step. */
 function StopBody({ model, flow, stops, stop, ends, caption, progress, marks, channels, changes, clock, scrub, legend, grouped, onOpenFlow }: BodyProps) {
   const here = stops[stop]
   return (
@@ -296,9 +290,6 @@ function StopBody({ model, flow, stops, stop, ends, caption, progress, marks, ch
             )
           })}
         </dl>
-      )}
-      {caption.tabs.length > 0 && (
-        <div className="tabs">{caption.tabs.map((t, i) => <span key={i} className={i === caption.tab ? 'tab on' : 'tab'}>{t}</span>)}</div>
       )}
       {caption.text !== '' && <p className="group-text">{caption.text}</p>}
       <Bar progress={progress} now={stop} stops={stops} changes={changes} clock={clock} scrub={scrub} />
@@ -387,11 +378,6 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
   const body = useRef<HTMLDivElement>(null)
   const section = useRef<HTMLElement>(null)
   const { measure, measuring, reserve } = useReserve(section, stops.length, [model, flow, stops, legend, ends])
-  // The lanes' tabs and the lanes in the bar scroll when there are many: the lane this stop is in is scrolled to.
-  useLayoutEffect(() => {
-    for (const on of body.current?.querySelectorAll<HTMLElement>('.tabs > .on') ?? []) inView(on.parentElement!, on)
-    for (const on of body.current?.querySelectorAll<HTMLElement>('.fork .lane.on') ?? []) inView(on.closest<HTMLElement>('.fork')!, on, 8) // its cells, under its name
-  }, [stop, flow])
   // Back plays the step again, and a second click soon after goes to the step before; on a step that doesn't move it goes there at once.
   const lastBack = useRef(-Infinity)
   const back = () => {
@@ -404,7 +390,7 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
   return (
     <section className="player" aria-live="polite" ref={section}>
       {trail && onBack && <button className="trail" onClick={onBack}><ArrowLeft size={14} />Back to “{trail.name}”, step {trail.step}</button>}
-      <Chips flow={flow} stop={stop} count={stops.length} caption={caption} kind={here.kind} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} minHeight={reserve?.chips} />
+      <Chips flow={flow} stop={stop} count={stops.length} caption={caption} kind={here.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} onStep={onStep} minHeight={reserve?.chips} />
       <div className="player-body" ref={body}>
         <div className="player-stop" style={reserve ? { minHeight: reserve.body } : undefined}>
           <StopBody {...shared} stop={stop} caption={caption} marks={marks} channels={channels} />
@@ -433,7 +419,7 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
             const at = k === stop ? caption : captionOf(flow, s)
             return (
               <div key={k}>
-                <Chips flow={flow} stop={k} count={stops.length} caption={at} kind={s.kind} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} />
+                <Chips flow={flow} stop={k} count={stops.length} caption={at} kind={s.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} onStep={onStep} />
                 <div className="player-stop">
                   <StopBody {...shared} stop={k} caption={at} marks={k === stop ? marks : marksOf(model, statesAt(flow, stops, k))} channels={k === stop ? channels : kindsOf(channelsAt(flow, stops, k))} />
                 </div>
