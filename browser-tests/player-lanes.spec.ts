@@ -89,3 +89,47 @@ test('A flow that is only a branch fills the bar with its box', async ({ page })
   const inner = (await box(page).boundingBox())!
   expect(Math.abs(inner.width - whole.width)).toBeLessThanOrEqual(12) // the box keeps its small margin
 })
+
+const chip = (page: Page) => player(page).getByRole('button', { name: /of 6|of 20/ })
+const list = (page: Page) => page.getByRole('listbox', { name: 'Lanes' })
+
+test('The lane chip names the lane and opens the list of lanes', async ({ page }) => {
+  await openAt(page, 'six', 3)
+  await expect(chip(page)).toContainText('The card is declined')
+  await expect(chip(page)).toContainText('2 of 6')
+  await chip(page).click()
+  await expect(list(page).getByRole('option')).toHaveCount(6)
+  await expect(list(page).getByRole('option', { selected: true })).toContainText('The card is declined')
+  await expect(list(page).getByRole('option').first()).toContainText('2 steps')
+  await expect(list(page).getByRole('option').nth(1)).toContainText('1 step')
+})
+
+test('Picking a lane goes to its first step', async ({ page }) => {
+  await openAt(page, 'six', 3)
+  await chip(page).click()
+  await list(page).getByRole('option').nth(3).click()
+  await expect(list(page)).toHaveCount(0)
+  await expect(player(page)).toContainText('Step of The code times out')
+  await expect(chip(page)).toContainText('4 of 6')
+})
+
+test('Escape closes the lane list and the flow stays open', async ({ page }) => {
+  await openAt(page, 'six', 3)
+  await chip(page).click()
+  await page.keyboard.press('Escape')
+  await expect(list(page)).toHaveCount(0)
+  await expect(player(page)).toBeVisible()
+})
+
+test('Long lane names end in an ellipsis on the chip', async ({ page }) => {
+  await openAt(page, 'twenty', 1)
+  const name = chip(page).locator('.lane-name')
+  expect(await name.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true)
+  const one = await chip(page).evaluate(e => parseFloat(getComputedStyle(e).lineHeight))
+  expect((await chip(page).boundingBox())!.height).toBeLessThanOrEqual(one + 6)
+})
+
+test('The lanes no longer show as tabs on the card', async ({ page }) => {
+  await openAt(page, 'six', 3)
+  await expect(player(page).locator('.tabs')).toHaveCount(0)
+})

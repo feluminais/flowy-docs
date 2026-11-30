@@ -40,6 +40,7 @@ export const StepBack = one('M13.971 4.285A2 2 0 0 1 17 6v12a2 2 0 0 1-3.029 1.7
 export const Home = one('M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z')
 export const ChevronRight = one('M0 0m9 18 6-6-6-6')
 export const ChevronDown = one('M0 0m6 9 6 6 6-6')
+export const ChevronUp = one('M0 0m6 15 6-6 6 6')
 export const ArrowRight = one('M5 12h14M0 0m12 5 7 7-7 7')
 export const ArrowLeft = one('M0 0m12 19-7-7 7-7M19 12H5')
 export const ArrowUp = one('M0 0m5 12 7-7 7 7M12 19V5')
