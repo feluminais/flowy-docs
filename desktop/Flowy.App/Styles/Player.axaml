@@ -17,37 +17,46 @@
   <!-- Autoplay on: it stands on the tint, in the accent, as a pressed button of the browser's player does. -->
   <Style Selector="Button.tool.auto.on /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
   <Style Selector="Button.tool.auto.on Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
-  <!-- A lane the stop shown is not in: hollow, as the browser draws it. A group is a box, dashed when it may stop early. -->
-  <Style Selector="Border.seg.off">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
-    <Setter Property="BorderThickness" Value="1" />
-  </Style>
-  <Style Selector="Border.seg.off.done"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
+  <!-- A group is a box, dashed when it may stop early (a repeat with an until, a branch of one lane). -->
   <Style Selector="Rectangle.box.maybe">
     <Setter Property="Stroke" Value="{DynamicResource MutedBrush}" />
     <Setter Property="StrokeDashArray" Value="3,3" />
   </Style>
-  <Style Selector="TextBlock.barlane">
-    <Setter Property="FontSize" Value="10.5" />
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  <Style Selector="Button.legendbutton.on Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
+  <!-- A branch's lanes: a dot each, filled once played and half for the lane on show, on its box and in the lane list. -->
+  <Style Selector="Border.lanedot"><Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" /></Style>
+  <Style Selector="Border.lanedot.done"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Border.lanedot.on"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Border.lanedot Border.half"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
+  <!-- The lane chip: the lane on show on the tint, which opens the list of every lane above the strip. -->
+  <Style Selector="Button.lanechip">
+    <Setter Property="Padding" Value="8,1" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="99" />
+    <Setter Property="Background" Value="{DynamicResource AccentTintBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource FgBrush}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="BorderThickness" Value="0" />
   </Style>
-  <Style Selector="TextBlock.barlane.on"><Setter Property="Foreground" Value="{DynamicResource FgBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
-  <!-- A branch on the bar is a fork: square-cornered lines to each lane, the way to the lane shown in the accent, and a bare line round an "only if". -->
-  <Style Selector="Path.elbow"><Setter Property="Stroke" Value="{DynamicResource LineBrush}" /><Setter Property="StrokeThickness" Value="2" /></Style>
-  <Style Selector="Path.elbow.on"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
-  <!-- A group on the card: the bracket under the progress bar, a branch's lanes as tabs, a parallel stop's lane blocks, and the way back to the flow it was opened from. -->
-  <Style Selector="Border.tab">
+  <Style Selector="Button.lanechip:pointerover /template/ ContentPresenter, Button.lanechip.on /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
+  <Style Selector="Button.lanechip:pointerover TextBlock.lanename, Button.lanechip.on TextBlock.lanename"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Border.lanelist">
+    <Setter Property="Background" Value="{DynamicResource BoxBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="99" />
-    <Setter Property="Padding" Value="9,1" />
   </Style>
-  <Style Selector="Border.tab TextBlock"><Setter Property="FontSize" Value="12" /><Setter Property="Foreground" Value="{DynamicResource MutedBrush}" /></Style>
-  <Style Selector="Border.tab.on"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
-  <Style Selector="Border.tab.on TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
-  <Style Selector="Button.legendbutton.on Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Button.lanerow">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.lanerow:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+  <Style Selector="Button.lanerow.on /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
+  <Style Selector="Button.lanerow.on TextBlock"><Setter Property="FontWeight" Value="SemiBold" /></Style>
   <!-- The cells of the player's progress bar take the colour of the change their steps carry. -->
   <Style Selector="Border.seg.chg-new, Border.seg.chg-removed, Border.seg.chg-changed"><Setter Property="BorderThickness" Value="1" /></Style>
   <Style Selector="Border.seg.chg-new"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
