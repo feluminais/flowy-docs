@@ -443,27 +443,20 @@ svg { flex: none; }
 .progress .stretch { display: grid; min-width: 0; }
 .progress .grp { display: flex; flex-direction: column; gap: 3px; margin: -6px 5px 0; padding: 6px 6px 4px; outline: 1px solid var(--line); outline-offset: -1px; border-radius: 6px; } /* an outline, not a border: a border's width rounds on a scaled screen and pushes the box's line off the plain ones' */
 .progress .grp.maybe { outline-style: dashed; outline-color: var(--muted); }
+/* A branch's box: a dot for each lane after its words, filled for a lane that has played, half for the lane on show. */
+.progress .lane-dots { flex: none; display: inline-flex; gap: 2px; margin-left: 4px; overflow: visible; }
+.progress .lane-dots i { width: 5px; height: 5px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 50%; }
+.progress .lane-dots i.done { border-color: var(--accent); background: var(--accent); }
+.progress .lane-dots i.on { border-color: var(--accent); background: linear-gradient(to right, var(--accent) 50%, transparent 0); }
 .progress .runs { display: grid; gap: 2px 3px; }
 .progress .cell { position: relative; height: 4px; border-radius: 2px; background: var(--line); }
 .progress .cell::after { content: ''; position: absolute; inset: -1px 0; } /* a strip four pixels high is hard to point at: its hover text comes from a taller one */
-.progress .fork .cell::after { inset: -1px 0 0; } /* the fork scrolls: a hit area spilling below its last lane gave it a scroll bar with nothing to scroll */
 .progress .cell.done { background: var(--accent); }
 .progress .cell.now { background: linear-gradient(to right, var(--accent) calc(var(--fill, 1) * 100%), var(--line) 0); }
 .progress[role='slider'] { cursor: pointer; touch-action: none; border-radius: 3px; }
 .progress[role='slider']:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.progress .cell.off { box-sizing: border-box; background: none; border: 1px solid var(--line); }
-.progress .cell.off.done { border-color: var(--accent); }
 /* A branch: the bar's line splits with square corners into a row for each lane, its name over its strip, and meets again after. The way round an "only if" is a bare line.
    The sizes match LANE and STRIP in Player.tsx. The rest of a forked bar drops to the first lane's strip. */
-.progress .fork { display: flex; align-items: flex-start; max-height: 120px; overflow-y: auto; } /* five lanes (22 each) and half of a sixth, then the lanes and their elbows scroll together */
-.progress .lanes { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.progress .lane { height: 14px; overflow: hidden; font-size: 10.5px; line-height: 14px; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
-.progress .lane.on { color: var(--fg); font-weight: 600; }
-.progress .round { height: 2px; margin: 1px 0; background: var(--line); }
-.progress .elbow { flex: none; fill: none; stroke: var(--line); stroke-width: 2; }
-.progress .elbow .on { stroke: var(--accent); }
-.progress.forked > .stretch:not(.fork):not(.grp) { margin-top: 14px; }
-.progress.forked > .grp { margin-top: 8px; }
 .bracket { display: flex; justify-content: center; align-items: center; gap: 3px; padding: 0 3px; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; } /* the 3px keeps the words off the box's edge; a name too long for the box is cut with an ellipsis, not at the edge */
 .bracket > svg { flex: none; }
 .bracket > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

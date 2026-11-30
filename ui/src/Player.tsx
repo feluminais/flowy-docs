@@ -1,6 +1,6 @@
 import { animationOf, channelLine, outcomeLine } from '../../src/core/animation.ts'
-import { captionOf, LEGEND } from '../../src/core/captions.ts'
-import type { Caption, Progress } from '../../src/core/captions.ts'
+import { captionOf, laneRows, LEGEND } from '../../src/core/captions.ts'
+import type { Caption, LaneRow, Progress } from '../../src/core/captions.ts'
 import type { Change } from '../../src/core/flowdiff.ts'
 import type { Flow, Model } from '../../src/core/model.ts'
 import type { GroupKind, Stop } from '../../src/core/structure.ts'
@@ -94,8 +94,8 @@ const backTip = (stop: number, moving: boolean): string | undefined =>
   !moving ? (stop === 0 ? STILL : undefined) : stop === 0 ? 'Replay the step' : 'Replay the step, twice for the one before'
 
 /**
- * The cell under the pointer, or the nearest one (a cell is four pixels high, so a drag strays off it), and how far along it the pointer is. Cells of another lane
- * of a branch count too: a drag can go into any of them.
+ * The cell under the pointer, or the nearest one (a cell is four pixels high, so a drag strays off it), and how far along it the pointer is. A branch draws
+ * the cells of one lane, so a drag goes along that lane; the lane list reaches the others.
  */
 function cellAt(bar: HTMLElement, x: number, y: number): { stop: number; fraction: number } | undefined {
   let best: { stop: number; fraction: number; score: number } | undefined
@@ -130,31 +130,19 @@ function useFill(bar: React.RefObject<HTMLDivElement | null>, clock: PlayerClock
   }, [clock, stop])
 }
 
-/** A branch's lanes on the bar, in pixels: a lane is a name 14 high over a strip 4 high, 4 apart, so a strip's middle is 16 down its lane. style.css keeps the same numbers. */
-const LANE = 22
-const STRIP = 16
-const ELBOW = 16
+/** The most lanes a branch's box draws a dot for; past that its words say how many. */
+const MOST_DOTS = 8
 
-/**
- * Where a branch splits, or with `join` where its lanes meet again: straight lines with square corners between the bar's line and each of
- * `rows` lanes. The way to lane `on` is drawn over the rest in the accent (-1 for none).
- */
-function Elbow({ rows, on, join }: { rows: number; on: number; join?: boolean }) {
-  const y = (r: number) => r * LANE + STRIP
-  const way = (r: number) => join ? `M0 ${y(r)}H${ELBOW / 2}V${y(0)}H${ELBOW}` : `M0 ${y(0)}H${ELBOW / 2}V${y(r)}H${ELBOW}`
-  return (
-    <svg className="elbow" width={ELBOW} height={y(rows - 1) + 2} aria-hidden="true">
-      {Array.from({ length: rows }, (_, r) => <path key={r} d={way(r)} />)}
-      {on >= 0 && <path className="on" d={way(on)} />}
-    </svg>
-  )
+/** What a branch's box says: the lane on show of how many, how many lanes outside it, or "Only if" for a branch of one lane. */
+const branchWords = (rows: LaneRow[]): string => {
+  const on = rows.findIndex(r => r.state === 'on')
+  return rows.length <= 1 ? 'Only if' : on >= 0 ? `${on + 1} of ${rows.length}` : `${rows.length} lanes`
 }
 
 /**
  * How far a flow has got: a cell for each stop, filled up to the stop shown. A repeat or parallel group is boxed, with the line that says
- * what it is at the foot of the box, and a box with an `until` is dashed (it may stop before its last time). A branch is a fork: the bar
- * splits into a row for each lane, each named, and meets again when steps follow; an "only if" has an empty way round. The lanes the stop
- * shown is not in are hollow. In a comparison, a cell takes the colour of what differs at its stop (`changes`, by file step number).
+ * what it is at the foot of the box, and a box with an `until` is dashed (it may stop before its last time). A branch is a box too, however many
+ * lanes it has: the cells of the lane on show, which of how many it is, and a dot for each lane (see laneRows); an "only if" is dashed. In a comparison, a cell takes the colour of what differs at its stop (`changes`, by file step number).
  */
 function Bar({ progress, now, stops, changes, clock, scrub }: { progress: Progress; now: number; stops: Stop[]; changes?: Record<number, Change>; clock: PlayerClock; scrub: Scrub }) {
   const bar = useRef<HTMLDivElement>(null)
@@ -208,18 +196,13 @@ function Bar({ progress, now, stops, changes, clock, scrub }: { progress: Progre
     }
   }
   const cell = (c: Progress['cells'][number], row: number) => {
-    const off = here !== undefined && c.group >= 0 && c.group === here.group && progress.brackets[c.group].kind === 'branch' && c.row !== here.row
-    const className = ['cell', c.stop < now ? 'done' : '', c.stop === now ? 'now' : '', off ? 'off' : ''].filter(Boolean).join(' ')
+    const className = ['cell', c.stop < now ? 'done' : '', c.stop === now ? 'now' : ''].filter(Boolean).join(' ')
     const change = changes && changeOfStop(stops[c.stop]?.steps ?? [], changes)
     const title = [c.title, change && CHANGE_NAMES[change]].filter(Boolean).join(', ')
     return <span key={c.stop} data-stop={c.stop} title={title || undefined} data-change={change} className={className} style={{ gridColumn: c.col - (c.group >= 0 ? progress.brackets[c.group].from : c.col) + 1, gridRow: row }} />
   }
-  const forked = progress.brackets.some(b => b.kind === 'branch')
-  // How far a fork reaches over the gap to its neighbour, so its line runs on from it: the bar's gap, and a box's margin too. None at an end.
-  const boxed = (p: (typeof parts)[number] | undefined) => p !== undefined && !p.plain && progress.brackets[p.group].kind !== 'branch'
-  const reach = (p: (typeof parts)[number] | undefined) => (p === undefined ? 0 : boxed(p) ? -8 : -3)
   return (
-    <div ref={bar} className={forked ? 'progress forked' : 'progress'} role="slider" tabIndex={0} aria-label="Step" aria-valuemin={1} aria-valuemax={stops.length} aria-valuenow={now + 1}
+    <div ref={bar} className="progress" role="slider" tabIndex={0} aria-label="Step" aria-valuemin={1} aria-valuemax={stops.length} aria-valuenow={now + 1}
       aria-valuetext={`Step ${now + 1} of ${stops.length}`} onPointerDown={press} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
       {parts.map((part, i) => {
         if (part.plain) return <div key={part.at} className="stretch" style={{ flex: 1 }}>{(plainAt.get(part.at) ?? []).map(c => cell(c, 1))}</div>
@@ -227,25 +210,17 @@ function Bar({ progress, now, stops, changes, clock, scrub }: { progress: Progre
         const span = b.to - b.from + 1
         const mine = inGroup.get(part.group) ?? []
         if (b.kind === 'branch') {
-          const rows = mine.reduce((n, c) => Math.max(n, c.row + 1), b.lanes.length) // not Math.max(...): a group of very many steps would overflow the stack
-          const ways = rows === 1 ? 2 : rows // an "only if" may also go round its lane
-          const on = here?.group === part.group ? here.row : -1
-          const byRow = new Map<number, Progress['cells']>()
-          for (const c of mine) add(byRow, c.row, c)
+          // One box, however many lanes: the cells of the lane on show (the first lane outside the branch), and its words and a dot for each lane.
+          const rows = laneRows(progress, part.group, now)
+          const row = here?.group === part.group ? here.row : 0
+          const shown = mine.filter(c => c.row === row)
           return (
-            <div key={part.at} className="stretch fork" style={{ flex: span, marginLeft: reach(parts[i - 1]), marginRight: reach(parts[i + 1]) }} title={b.title}>
-              <Elbow rows={ways} on={on} />
-              <div className="lanes">
-                {Array.from({ length: ways }, (_, r) => (
-                  <div key={r}>
-                    <div className={`lane${on === r ? ' on' : ''}`}>{b.lanes[r] ?? ''}</div>
-                    {r < rows
-                      ? <div className="runs" style={{ gridTemplateColumns: `repeat(${span}, 1fr)` }}>{(byRow.get(r) ?? []).map(c => cell(c, 1))}</div>
-                      : <div className="round" />}
-                  </div>
-                ))}
-              </div>
-              {b.to + 1 < progress.cols && <Elbow rows={ways} on={on} join />}
+            <div key={part.at} className={`stretch grp branch${rows.length <= 1 ? ' maybe' : ''}`} style={{ flex: span }} title={b.title}>
+              <div className="runs" style={{ gridTemplateColumns: `repeat(${span}, 1fr)`, gridTemplateRows: '4px' }}>{shown.map(c => cell(c, 1))}</div>
+              <span className="bracket">
+                <GitFork size={11} /><span>{branchWords(rows)}</span>
+                {rows.length > 1 && rows.length <= MOST_DOTS && <span className="lane-dots" aria-hidden="true">{rows.map((r, i) => <i key={i} className={r.state} />)}</span>}
+              </span>
             </div>
           )
         }
