@@ -40,7 +40,10 @@ internal sealed record PlayerView(
     public object? Code { get; init; }
 }
 
-/// <summary>The card at the bottom while a flow plays: which stop, the group it is in, who talks to whom, what happens, and Back, Next and Stop.</summary>
+/// <summary>
+/// The strip docked at the foot of the canvas while a flow plays, as wide as the room between the panels: which stop and the group it is in, who talks to whom and what
+/// happens (the step, which the fold button hides), and one line of controls with the bar. Under <see cref="Narrow"/> wide the bar takes a row of its own.
+/// </summary>
 internal sealed class PlayerCard : Border
 {
     public event Action? Back;
@@ -97,6 +100,11 @@ internal sealed class PlayerCard : Border
 
     // Whether the legend is open. It stays as the reader left it for as long as the app runs, and every card shares it, so the two cards of a comparison never disagree.
     private static bool s_legend;
+    // Whether the step is hidden, leaving the chips and the controls. Kept the same way as the legend.
+    private static bool s_folded;
+
+    /// <summary>A strip narrower than this puts the bar on a row of its own above the buttons, and Back, Next and Stop show only their icons. The browser's strip has the same (style.css).</summary>
+    internal const double Narrow = 560;
     private readonly bool _inPane;
     private PlayerView? _shown;
     // The lane list of the stop on show, while it is open: it sits above the card's content, as the Compare flyout does.
@@ -111,11 +119,9 @@ internal sealed class PlayerCard : Border
     {
         AreaStyles.Add(this, "Player");
         _inPane = inPane;
-        Classes.Add("card");
-        HorizontalAlignment = HorizontalAlignment.Stretch; // 520 wide when there is room, centred: its words never make it wider or narrower
+        Classes.Add("strip");
+        HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Bottom;
-        MaxWidth = 520;
-        Margin = inPane ? new Thickness(10, 0, 10, 12) : new Thickness(16, 24, 16, 24);
         IsVisible = false;
     }
 
@@ -525,6 +531,11 @@ internal sealed class PlayerCard : Border
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
+        if (e.WidthChanged && (e.PreviousSize.Width < Narrow) != (e.NewSize.Width < Narrow) && _shown is { } shown && (_every is null || _reserveFor.Key is null))
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_shown == shown && IsVisible) Show(shown);
+            });
         if (e.WidthChanged && _every is not null && _reserveFor.Key is not null && Math.Round(ContentWidth()) != _reserveFor.Width && _shown is { } v)
             Dispatcher.UIThread.Post(() =>
             {
@@ -534,7 +545,7 @@ internal sealed class PlayerCard : Border
 
     /// <summary>The width the card's content gets: the card's own, once it has one, less its padding and border.</summary>
     private double ContentWidth() =>
-        (Bounds.Width > 0 ? Bounds.Width : MaxWidth) - Padding.Left - Padding.Right - BorderThickness.Left - BorderThickness.Right;
+        (Bounds.Width > 0 ? Bounds.Width : 520) - Padding.Left - Padding.Right - BorderThickness.Left - BorderThickness.Right;
 
     private void Reserve(Every? every)
     {
@@ -586,7 +597,7 @@ internal sealed class PlayerCard : Border
         return widest;
     }
 
-    /// <summary>What the card shows of one stop above its buttons: the trail back and the chips (<c>Top</c>), then the legend, the group's words, the bar, the keys and each step.</summary>
+    /// <summary>What the strip shows of one stop above its controls: the trail back and the chips (<c>Top</c>), then the legend, the group's words, the keys and each step.</summary>
     private (StackPanel Top, StackPanel Column) Parts(PlayerView v)
     {
         var grouped = v.Progress.Brackets.Count > 0; // the legend explains groups, so a flow with none has no button
@@ -606,6 +617,15 @@ internal sealed class PlayerCard : Border
         if (branch >= 0) chips.Add(LaneChip(Captions.LaneRows(v.Progress, branch, v.Stop)));
         else if (v.Caption.Chip != "") chips.Add(Chrome.Chip(v.Caption.Chip, Icons.ForKind(v.Kind)));
         var head = new DockPanel { LastChildFill = true };
+        var fold = Tool(s_folded ? Icons.ChevronUp : Icons.ChevronDown, null, () =>
+        {
+            s_folded = !s_folded;
+            if (_shown is { } again) Show(again);
+        }, name: s_folded ? "Show the step" : "Hide the step");
+        fold.Classes.Add("legendbutton");
+        ToolTip.SetTip(fold, s_folded ? "Show the step" : "Hide the step");
+        DockPanel.SetDock(fold, Dock.Right);
+        head.Children.Add(fold);
         if (grouped)
         {
             var help = Tool(Icons.Help, null, () =>
@@ -634,11 +654,18 @@ internal sealed class PlayerCard : Border
         top.Children.Add(head);
         if (grouped && s_legend) column.Children.Add(LegendBlock());
         if (v.Caption.Text != "") column.Children.Add(new SelectableTextBlock { Text = v.Caption.Text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Classes = { "muted" } });
-        // The cells are four pixels high: the strip that takes a click or a drag reaches 8 more each way, into the room between the card's lines. When the bar comes
-        // first, the room above it is the chips' margin, outside the part that scrolls, so the strip takes that room inside instead.
-        var first = column.Children.Count == 0;
-        if (first) top.Margin = new Thickness(0);
-        var bar = new Border { Background = Brushes.Transparent, Child = Bar(v.Progress, v.Stop, v.Changes), Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(0, 8), Margin = new Thickness(0, first ? 0 : -8, 0, -8) };
+        // The key: one mark for each state that is on the canvas now, drawn as it looks there.
+        if (v.States is { Count: > 0 } && StateKey.Of(v.States) is { } key) column.Children.Add(key);
+        if (v.ChannelKinds is { Count: > 0 } kinds) column.Children.Add(ChannelKey.Of(kinds));
+        foreach (var step in v.Steps) column.Children.Add(Block(step, v.Steps.Count > 1));
+        if (SourceList.Of(v.Code, "Flow source") is { } flowSource) column.Children.Add(flowSource);
+        return (top, column);
+    }
+
+    /// <summary>The bar, which takes a click or a drag: its cells are four pixels high, so the part that takes the pointer reaches 8 more each way.</summary>
+    private Control BarControl(PlayerView v)
+    {
+        var bar = new Border { Background = Brushes.Transparent, Child = Bar(v.Progress, v.Stop, v.Changes), Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(0, 8), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(bar, "Step");
         AutomationProperties.SetHelpText(bar, $"Step {v.Stop + 1} of {v.Count}");
         bar.PointerPressed += (_, e) =>
@@ -653,25 +680,17 @@ internal sealed class PlayerCard : Border
             if (hit is { } cell) ScrubTo?.Invoke(cell.Stop, cell.Fraction);
             e.Handled = true;
         };
-        column.Children.Add(bar);
-        // The key: one mark for each state that is on the canvas now, drawn as it looks there.
-        if (v.States is { Count: > 0 } && StateKey.Of(v.States) is { } key) column.Children.Add(key);
-        if (v.ChannelKinds is { Count: > 0 } kinds) column.Children.Add(ChannelKey.Of(kinds));
-        foreach (var step in v.Steps) column.Children.Add(Block(step, v.Steps.Count > 1));
-        if (SourceList.Of(v.Code, "Flow source") is { } flowSource) column.Children.Add(flowSource);
-        return (top, column);
+        return bar;
     }
 
-    /// <summary>The buttons under the parts, and the card put together.</summary>
+    /// <summary>The line of controls under the step (Back, Play, Next, the bar, Autoplay, the speed, Stop), and the strip put together.</summary>
     private void Buttons(PlayerView v, StackPanel top, StackPanel column, string? keyboard)
     {
-        var buttons = new DockPanel { Margin = new Thickness(0, 14, 0, 0), LastChildFill = false }; // the 8 between the card's lines and 6 more
-        var stop = Tool(Icons.Close, "Stop", () => Stop?.Invoke(), !_inPane);
+        var narrow = Bounds.Width > 0 && Bounds.Width < Narrow;
+        var stop = Tool(Icons.Close, narrow ? null : "Stop", () => Stop?.Invoke(), !_inPane, name: "Stop");
         if (_inPane) GreyedWith(stop, "Close the comparison to stop");
-        stop.Margin = new Thickness(16, 0, 0, 0);
-        DockPanel.SetDock(stop, Dock.Right);
-        buttons.Children.Add(stop);
-        var back = Tool(Icons.StepBack, "Back", () => BackClicked(v), v.Stop > 0 || v.Moving);
+        stop.Margin = new Thickness(8, 0, 0, 0);
+        var back = Tool(Icons.StepBack, narrow ? null : "Back", () => BackClicked(v), v.Stop > 0 || v.Moving, name: "Back");
         if (BackTip(v.Stop, v.Moving) is { } tip)
         {
             if (back.IsEnabled) ToolTip.SetTip(back, tip);
@@ -688,7 +707,7 @@ internal sealed class PlayerCard : Border
             auto.Classes.Add("on");
             AutomationProperties.SetItemStatus(auto, "On"); // the tint is not the only copy of it
         }
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { back, play, Tool(Icons.StepForward, "Next", () => Next?.Invoke(), v.Stop < v.Count - 1), auto } };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { back, play, Tool(Icons.StepForward, narrow ? null : "Next", () => Next?.Invoke(), v.Stop < v.Count - 1, name: "Next") } };
         var speeds = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(8, 0, 0, 0) };
         speeds.Classes.Add("speed");
         ToolTip.SetTip(speeds, "Speed (S)");
@@ -708,16 +727,36 @@ internal sealed class PlayerCard : Border
             }
             speeds.Children.Add(button);
         }
-        DockPanel.SetDock(speeds, Dock.Right);
-        buttons.Children.Add(speeds);
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { auto, speeds, stop } };
+        // Wide: one line with the bar taking the room between the buttons. Narrow: the bar on a row of its own, the buttons under it.
+        var bar = BarControl(v);
+        var buttons = new Grid { Margin = new Thickness(0, 8, 0, 0), ColumnSpacing = 12 };
+        if (narrow)
+        {
+            buttons.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)];
+            buttons.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)];
+            Grid.SetColumnSpan(bar, 3);
+            Grid.SetRow(left, 1);
+            Grid.SetRow(right, 1);
+            Grid.SetColumn(right, 2);
+        }
+        else
+        {
+            buttons.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)];
+            Grid.SetColumn(bar, 1);
+            Grid.SetColumn(right, 2);
+        }
         buttons.Children.Add(left);
+        buttons.Children.Add(bar);
+        buttons.Children.Add(right);
         // The flyout from the Compare button sits above the card's content. The last rebuild still holds it, so it is let go of before it is given a new place.
         Detach(_picker);
         // The card never grows past the canvas (or its pane, which sets MaxHeight): its name and its buttons stay, and what is between them scrolls.
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(buttons, Dock.Bottom);
         var middle = new ScrollViewer { Content = column, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-        Control body = new DockPanel { Children = { top, buttons, middle } };
+        Control body = s_folded ? new DockPanel { Children = { top, buttons } } : new DockPanel { Children = { top, buttons, middle } };
+        if (s_folded) top.Margin = new Thickness(0);
         // The lane list of a stop in a branch belongs to that stop: a step elsewhere closes it.
         if (_lanes is not null && v.Kind != "branch") _lanes = null;
         Control? above = _picker ?? (_lanes is { } lanes ? LaneList(lanes) : null);

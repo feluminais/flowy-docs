@@ -76,7 +76,7 @@ public class KindsViewTests
     }
 
     [AvaloniaFact]
-    public void The_key_sits_at_the_foot_beside_the_zoom_buttons_and_keeps_to_the_room_left_of_a_flows_card()
+    public void The_key_sits_at_the_foot_beside_the_zoom_buttons_and_above_a_flows_strip()
     {
         var (canvas, window) = Show(Load());
         var host = canvas.KindKeyHost;
@@ -86,15 +86,13 @@ public class KindsViewTests
         canvas.KindKeyLeft = 60 + 300; // the navigator lies over the canvas: the key stands beside it
         Assert.Equal(360, host.Margin.Left);
         canvas.KindKeyLeft = 60;
-        canvas.KindKeyBesidePlayer = true;
+        // The player's strip at the foot lifts the key above it, at the width it had.
+        canvas.KindKeyLift = 120;
         window.UpdateLayout();
-        Assert.Equal(190, host.MaxWidth); // half of 1000, less the card's 260, less the 16 gap, less the 60 the key starts at, is under the least it is given
-        // On a wide canvas the room left of the card is more than the least the key is given, and the navigator takes its width from it as well.
-        Assert.Equal(1000 - 260 - 16 - 60, CanvasView.KindKeyMaxWidth(2000, 60, false, true));
-        Assert.Equal(1000 - 260 - 16 - 60 - 300, CanvasView.KindKeyMaxWidth(2000, 60 + 300, false, true));
-        Assert.Equal(640, CanvasView.KindKeyMaxWidth(2000, 60, false, false));
-        canvas.KindKeyBesidePlayer = false;
+        Assert.Equal(16 + 120, host.Margin.Bottom);
         Assert.Equal(640, host.MaxWidth);
+        canvas.KindKeyLift = 0;
+        Assert.Equal(16, host.Margin.Bottom);
     }
 
     [AvaloniaFact]

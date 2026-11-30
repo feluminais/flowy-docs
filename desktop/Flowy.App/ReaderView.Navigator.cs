@@ -37,13 +37,24 @@ internal sealed partial class ReaderView
         _canvas.RefitIfFitted(_panels.DetailsInset, PlayingFlow() is not null, _panels.NavInset);
     }
 
+    /// <summary>The zoom buttons and the key of the lines stand above the player's strip while it shows, beside the navigator when it is open.</summary>
+    private void LiftOverPlayer()
+    {
+        var lift = _player.IsVisible ? _player.Bounds.Height : 0;
+        var nav = ShownTab is not null;
+        if (_zoomButtons is not null) _zoomButtons.Margin = new Thickness(16 + (nav ? _panels.NavWidth : 0), 16, 16, 16 + lift);
+        _canvas.KindKeyLift = lift;
+    }
+
     private void ApplyWidths()
     {
         _panels.Place();
         RefitBesidePanels();
         var nav = ShownTab is not null;
-        if (_zoomButtons is not null) _zoomButtons.Margin = new Thickness(16 + (nav ? _panels.NavWidth : 0), 16, 16, 16);
         _canvas.KindKeyLeft = 60 + (nav ? _panels.NavWidth : 0); // the key of the kinds stands beside the zoom buttons
+        // The player's strip spans the canvas between the navigator and the details panel.
+        _player.Margin = new Thickness(nav ? _panels.NavWidth : 0, 0, _panel.IsVisible ? _panels.DetailsWidth : 0, 0);
+        LiftOverPlayer();
         // The comparison keeps clear of both panels instead of fitting round them, so its panes (each with a zoom of its own) are never under one.
         _compareHost.Margin = new Thickness(nav ? _panels.NavWidth : 0, 0, _panel.IsVisible ? _panels.DetailsWidth : 0, 0);
         if (_notice is not null) _notice.Margin = NoticeMargin;
