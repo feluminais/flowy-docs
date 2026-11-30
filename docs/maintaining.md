@@ -236,7 +236,7 @@ Before merging a change to the app, look at what it could affect, in a real wind
 - [ ] On the overview, the line between Ordering and Back office has an arrowhead at each end. Click it: the panel has a two-way arrow between the names,
       "streams every event" under Ordering → Back office and three connections under Back office → Ordering. Press E: the same two headings, a label field
       and a delete under each.
-- [ ] Pick "Customer places an order" in Ordering: ← and → step, Home and End jump, Esc stops, and the player card shows "More".
+- [ ] Pick "Customer places an order" in Ordering: ← and → step, Home and End jump, Esc stops, and the player shows "More".
 - [ ] Press L on `docs/demo`: the Flows tab lists delivery, ordering and payments (with stripe inside it) as folders, each a chevron, a folder mark, its name and its count, with every flow's tags under its name and the tags in use as buttons above the list. Press error path: 9 of 21 flows stay, with the count above them. Press E and open a flow: its form has Folder and Tags under Flow. Type a new folder and press Enter: the file moves and the list follows. Press a tag: it lights and the flow's row gains it. New flow has a Folder field, and a name Flowy cannot use is said under it. Light and dark both read. (Dragging a flow onto a folder is browser only.)
 - [ ] Ctrl+K, type `re`: Restaurant, Refunds in Order API and Data warehouse in Back office. Enter opens Refunds' panel in its view.
 - [ ] Open `desktop/fixtures/cases/problems/flowy` (or its repo): "34 problems" in the bar, "!" on boxes, a click on a problem goes to it.
@@ -377,10 +377,10 @@ Animation showcase (`npm run build:ui && node src/cli.ts --dir docs/showcase/flo
       places an order" for editing: step 2's Payload and Reply list Basket and Receipt first, and on step 1, a Send, Reply is greyed out with
       its reason in the tooltip. Ctrl+Z takes each change back. Both readers do the same.
 - [ ] Play "Customer places an order" to step 2 and press Space while the dot is on its way to Order API. Put the pointer on the dot: a card beside
-      it shows Basket, with its About, Shape and Example, clear of the player card. Move onto the card: it stays, and its code scrolls. Wait for
+      it shows Basket, with its About, Shape and Example, clear of the player. Move onto the card: it stays, and its code scrolls. Wait for
       the answer's dot (or drag the bar to it) and pause: its card shows Receipt with the back arrow. Leaving it, Esc, Play, a move along the
       bar, a pan or a zoom close it, and while the dot moves, nothing opens. In a comparison, pause one pane mid-send: its dot shows its card
-      inside that pane, clear of its player card, and Esc closes the card and leaves the comparison open. Both readers, light and dark.
+      inside that pane, clear of its player, and Esc closes the card and leaves the comparison open. Both readers, light and dark.
 - [ ] Play "Customer places an order" and press Space while a dot is on its way: it stops where it is, and Space again carries it on from there.
 - [ ] Click Next, then press Space: the step pauses and stays the same step. Press Tab until Next has its outline, then press Space: it goes to the next step. Both readers.
       Pause on "The customer follows the courier" while the live map comes in: it stays half drawn, and its dots stand still. Pause, then drag the bar
@@ -398,8 +398,8 @@ Animation showcase (`npm run build:ui && node src/cli.ts --dir docs/showcase/flo
       along the line, bounce hops, pulse swells and settles, and wiggle rocks from side to side. Whatever it does, the pill stays level and whole: never sheared, one end up and
       one end down, and its words are never stretched. A step with no `effect` (Send with a word) keeps its shape. In the desktop app the same. The `effect` key is for fun
       and is deliberately left out of the guide and the README.
-- [ ] Open Repeat, Branch, Parallel and Flow link in Flow structure. Repeat says it repeats up to 3 times, and its box on the bar is dashed. Branch says One of 2, forks the bar into its two lanes by name
-      with the lane you are not in hollow, and dashes that lane on the canvas, Parallel lights three lanes together with a bolt each, and Flow link has an Open flow that lands on the other flow and a bar to come back.
+- [ ] Open Repeat, Branch, Parallel and Flow link in Flow structure. Repeat says it repeats up to 3 times, and its box on the bar is dashed. Branch shows its lane on the chip with 1 of 2, one box on the bar with a dot a lane,
+      and dashes the other lane on the canvas; Six ways a card payment ends opens a list of six lanes from its chip, and a lane goes to its first step, Parallel lights three lanes together with a bolt each, and Flow link has an Open flow that lands on the other flow and a bar to come back.
 - [ ] Open Every state in Shape states (`#states/states`) and press A: Service starts out dotted and circling (Starting), settles with nothing drawn (Running), pulses amber with a
       triangle on its corner (Degraded), drains its outline with an hourglass (Stopping), goes grey and dashed with a power symbol (Stopped), shows a short arc circling it (Restarting) and
       is plain again. The key under the progress bar names only the states on screen. Open State inside a shape: at step 2 the Holder has a dashed ring with a power symbol that reads "Stopped inside" in the key,

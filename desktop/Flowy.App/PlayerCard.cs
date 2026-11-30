@@ -602,7 +602,7 @@ internal sealed class PlayerCard : Border
     {
         var grouped = v.Progress.Brackets.Count > 0; // the legend explains groups, so a flow with none has no button
         var top = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
-        var column = new StackPanel { Spacing = 8 };
+        var column = new StackPanel { Spacing = 8, Margin = new Thickness(0, 4, 0, 0) }; // the state key's marks reach a little above their line, and the part scrolls, so it would cut them
         if (v.Trail is { } trail)
         {
             var back = Tool(Icons.ArrowLeft, $"Back to “{trail.Name}”, step {trail.Step}", () => BackToFlow?.Invoke());
