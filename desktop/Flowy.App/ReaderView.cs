@@ -224,6 +224,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
         _nav.Explorer.Opened += OpenRow;
         _player.Back += () => StepTo(StopIndex() - 1);
         _player.Next += () => StepTo(StopIndex() + 1);
+        _player.GoTo += StepTo;
         _player.Stop += Stop;
         _player.Play += _playback.TogglePlay;
         _player.Autoplay += _playback.ToggleAuto;
