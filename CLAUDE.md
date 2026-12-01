@@ -6,7 +6,7 @@ and `CONTRIBUTING.md` lists them.
 ## Text a person sees
 
 Before you add or change any label, key, legend, hint, empty state, notice, tooltip, field label, demo text, or README,
-guide or CONTRIBUTING text that describes the UI, read @.claude/ui-text.md and follow it. The short version: when a
+guide or CONTRIBUTING text that describes the UI, read `.claude/ui-text.md` and follow it. The short version: when a
 sentence explains what a colour, line or shape means, draw the mark and put a one to three word name beside it. Name
 things the way a person says them, not the way the data stores them, and use one name per thing in the browser, the
 desktop app, the docs and the tests.
