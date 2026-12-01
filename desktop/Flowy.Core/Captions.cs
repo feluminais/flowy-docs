@@ -18,6 +18,9 @@ public sealed record Bracket(string Kind, int From, int To, string Text, string 
 
 public sealed record Progress(int Cols, int Rows, IReadOnlyList<Cell> Cells, IReadOnlyList<Bracket> Brackets);
 
+/// <summary>One lane of a branch in the lane list: its name, how many steps it has, its first stop (-1 for a lane with none), and whether it has played (<c>done</c>), is on show (<c>on</c>) or is to come (<c>next</c>).</summary>
+public sealed record LaneRow(string Name, int Steps, int First, string State);
+
 /// <summary>One line of the legend: the kind of group whose icon it gets (null for the bar and the labels on lines), a title and what it means.</summary>
 public sealed record LegendRow(string? Kind, string Title, string Text);
 
@@ -28,9 +31,9 @@ public static class Captions
     public static readonly IReadOnlyList<LegendRow> Legend =
     [
         new("repeat", "Repeat", "The same steps again. A solid line is a set number of times, a dashed one can stop sooner. The chip says how many times, or what stops it."),
-        new("branch", "Branch", "Only one lane happens. Each row of the bar is a lane, named for what decides it. The lanes you are not in are hollow on the bar and dashed on the canvas."),
+        new("branch", "Branch", "Only one lane happens. The box holds the lane you are in, and its chip lists every lane. The lanes you are not in are dashed on the canvas."),
         new("parallel", "Same time", "Lanes that run together. Each stop lights the next step of every lane."),
-        new(null, "The bar", "One cell for each stop, and a row for each lane of a branch. A box holds the stops of each group, and the line under it says what the group is. Point at one for more."),
+        new(null, "The bar", "One cell for each stop. A box holds the stops of each group, and the line under it says what the group is. Point at one for more."),
         new(null, "The label on a line", "How often a repeat runs, or which lane of a same-time group the step is in."),
     ];
 
@@ -128,5 +131,26 @@ public static class Captions
             k = end + 1;
         }
         return new Progress(col, rows, cells, brackets);
+    }
+
+    /// <summary>
+    /// The lanes of the branch <paramref name="group"/> of the bar, for its lane list, with the stop <paramref name="now"/> on show. Lanes play in order, so the
+    /// lanes before the one on show have played. Before the branch every lane is to come, and after it every lane has played.
+    /// </summary>
+    public static IReadOnlyList<LaneRow> LaneRows(Progress progress, int group, int now)
+    {
+        var b = progress.Brackets[group];
+        var mine = progress.Cells.Where(c => c.Group == group).ToList();
+        var count = mine.Aggregate(b.Lanes.Count, (n, c) => Math.Max(n, c.Row + 1));
+        var here = mine.FirstOrDefault(c => c.Stop == now);
+        var after = here is null && mine.Count > 0 && now > mine[^1].Stop;
+        var rows = new List<LaneRow>();
+        for (var r = 0; r < count; r++)
+        {
+            var own = mine.Where(c => c.Row == r).ToList();
+            var state = here is not null ? (r < here.Row ? "done" : r == here.Row ? "on" : "next") : after ? "done" : "next";
+            rows.Add(new LaneRow(r < b.Lanes.Count ? b.Lanes[r] : "", own.Count, own.Count > 0 ? own[0].Stop : -1, state));
+        }
+        return rows;
     }
 }

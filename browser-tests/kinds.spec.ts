@@ -100,22 +100,22 @@ test('editing, the tiles are the plain line and the six kinds, the connection\'s
   }
 })
 
-test("beside a flow's card the key stops short of it, with the navigator open too", async ({ page }) => {
+test("above the flow player's strip the key stays clear of it, with the navigator open too", async ({ page }) => {
   const s = await serve()
   try {
-    await page.setViewportSize({ width: 2000, height: 800 }) // wide enough that the room left of the card is more than the least the key is given
     await page.goto(`${s.url}#shop/checkout`)
     await expect(page.locator('.player')).toBeVisible()
     await expect(key(page)).toBeVisible()
     const clear = async () => {
       const [k, p] = [(await key(page).boundingBox())!, (await page.locator('.player').boundingBox())!]
-      return p.x - (k.x + k.width)
+      return p.y - (k.y + k.height)
     }
     await expect.poll(clear).toBeGreaterThanOrEqual(0)
     await page.getByRole('button', { name: /^Explorer/ }).click()
     await expect(page.getByRole('complementary', { name: 'Navigator' })).toBeVisible()
     const nav = (await page.locator('.navpanel').boundingBox())!
     expect((await key(page).boundingBox())!.x).toBeGreaterThanOrEqual(nav.x + nav.width) // beside the navigator, not under it
+    await expect.poll(async () => (await page.locator('.player').boundingBox())!.x).toBeGreaterThanOrEqual(nav.x + nav.width - 1) // the strip starts where the navigator ends
     await expect.poll(clear).toBeGreaterThanOrEqual(0)
   } finally {
     await s.close()

@@ -172,7 +172,7 @@ svg { flex: none; }
   --xy-controls-button-border-color: transparent; --xy-controls-box-shadow: none;
 }
 /* The zoom buttons: one rounded group with flat buttons in it, like the bar's. */
-.canvas .react-flow__controls { display: flex; flex-direction: column; margin: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--box); overflow: hidden; box-shadow: none; }
+.canvas .react-flow__controls { display: flex; flex-direction: column; margin: 16px; margin-bottom: calc(16px + var(--player-h, 0px)); border: 1px solid var(--line); border-radius: 10px; background: var(--box); overflow: hidden; box-shadow: none; }
 .canvas .react-flow__controls-button { box-sizing: border-box; width: 32px; height: 32px; border: 0; }
 .canvas .react-flow__controls-button svg { width: 16px; height: 16px; max-width: none; max-height: none; }
 .empty { position: absolute; inset: 40% 0 auto; text-align: center; color: var(--muted); }
@@ -406,14 +406,14 @@ svg { flex: none; }
 .data-notes code { margin-right: 6px; }
 .form textarea.data-yaml { font: 12px/1.5 ui-monospace, monospace; white-space: pre; overflow-x: auto; }
 
-/* Centred by its margins, not by translate(-50%): a translate lands the card on half a pixel when the canvas is an odd width, and the text and icons blur. */
+/* The flow player: a strip docked at the foot of the canvas, between the panels (Player sets left and right), as wide as that room. Its width is a container, so a narrow strip
+   lays its controls out on two lines. */
 .player {
-  position: absolute; left: 0; right: 0; margin-inline: auto; bottom: 24px; z-index: 5;
-  width: min(460px, calc(100% - 32px)); box-sizing: border-box; padding: 12px 16px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--box); box-shadow: 0 6px 20px #0003;
-  display: flex; flex-direction: column; max-height: calc(100% - 48px);
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; box-sizing: border-box; padding: 8px 16px 10px;
+  border-top: 1px solid var(--line); background: var(--box);
+  display: flex; flex-direction: column; gap: 6px; max-height: calc(100% - 48px); container: strip / inline-size;
 }
-/* The card never grows past the canvas: its name and its buttons stay, and what is between them scrolls. */
+/* The strip never grows past the canvas: its chips and its controls stay, and what is between them scrolls. */
 .player > * { flex: none; }
 .player > .player-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin: 0 -16px; padding: 0 16px; }
 /* Every stop drawn once out of sight at the width of the card's body, to find the tallest (useReserve in Player.tsx). */
@@ -427,13 +427,20 @@ svg { flex: none; }
 .player .player-outcome.channel { color: var(--accent); }
 .player-outcome::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .player-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.player-buttons > button:last-child { margin-left: auto; }
-.player-buttons .speed { display: flex; gap: 2px; margin-left: auto; }
+.player-buttons .speed { display: flex; gap: 2px; }
+/* The controls: Back, Play and Next, the bar taking the rest of the line, then Autoplay, Repeat, the speed and Stop. */
+.player-controls { flex-wrap: nowrap; align-items: center; margin-top: 0; }
+.player-controls > .progress { flex: 1; min-width: 120px; }
+@container strip (max-width: 559px) {
+  .player-controls { flex-wrap: wrap; gap: 6px; }
+  .player-controls > .progress { order: -1; flex-basis: 100%; }
+  .player-controls .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* the name stays for a screen reader */
+  .player-controls > button:last-child { margin-left: auto; }
+}
 /* Both words of a button that changes its word, one over the other: it is as wide as the longer, and only the word it says shows. */
 .same-width { display: inline-grid; }
 .same-width > * { grid-area: 1 / 1; }
 .same-width > .ghost { visibility: hidden; }
-.player-buttons .speed + button:last-child { margin-left: 0; }
 .player-buttons .speed button { padding-inline: 7px; font-variant-numeric: tabular-nums; }
 .player-buttons .speed button[aria-pressed='true'] { color: var(--fg); font-weight: 600; } /* the accent on the tint is too faint for text */
 /* How far a flow has got: a cell a stop, filled up to the one shown. A repeat or parallel group is a box with the line that says what it is at its foot, and a box that may stop early is dashed. A branch is a fork (below). */
@@ -443,30 +450,27 @@ svg { flex: none; }
 .progress .stretch { display: grid; min-width: 0; }
 .progress .grp { display: flex; flex-direction: column; gap: 3px; margin: -6px 5px 0; padding: 6px 6px 4px; outline: 1px solid var(--line); outline-offset: -1px; border-radius: 6px; } /* an outline, not a border: a border's width rounds on a scaled screen and pushes the box's line off the plain ones' */
 .progress .grp.maybe { outline-style: dashed; outline-color: var(--muted); }
+/* A branch's box: a dot for each lane after its words, filled for a lane that has played, half for the lane on show. */
+.progress .lane-dots { flex: none; display: inline-flex; gap: 2px; margin-left: 4px; overflow: visible; }
+.progress .lane-dots i { width: 5px; height: 5px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 50%; }
+.progress .lane-dots i.done { border-color: var(--accent); background: var(--accent); }
+.progress .lane-dots i.on { border-color: var(--accent); background: linear-gradient(to right, var(--accent) 50%, transparent 0); }
 .progress .runs { display: grid; gap: 2px 3px; }
 .progress .cell { position: relative; height: 4px; border-radius: 2px; background: var(--line); }
 .progress .cell::after { content: ''; position: absolute; inset: -1px 0; } /* a strip four pixels high is hard to point at: its hover text comes from a taller one */
-.progress .fork .cell::after { inset: -1px 0 0; } /* the fork scrolls: a hit area spilling below its last lane gave it a scroll bar with nothing to scroll */
 .progress .cell.done { background: var(--accent); }
 .progress .cell.now { background: linear-gradient(to right, var(--accent) calc(var(--fill, 1) * 100%), var(--line) 0); }
 .progress[role='slider'] { cursor: pointer; touch-action: none; border-radius: 3px; }
 .progress[role='slider']:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.progress .cell.off { box-sizing: border-box; background: none; border: 1px solid var(--line); }
-.progress .cell.off.done { border-color: var(--accent); }
 /* A branch: the bar's line splits with square corners into a row for each lane, its name over its strip, and meets again after. The way round an "only if" is a bare line.
    The sizes match LANE and STRIP in Player.tsx. The rest of a forked bar drops to the first lane's strip. */
-.progress .fork { display: flex; align-items: flex-start; max-height: 120px; overflow-y: auto; } /* five lanes (22 each) and half of a sixth, then the lanes and their elbows scroll together */
-.progress .lanes { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.progress .lane { height: 14px; overflow: hidden; font-size: 10.5px; line-height: 14px; color: var(--muted); white-space: nowrap; text-overflow: ellipsis; }
-.progress .lane.on { color: var(--fg); font-weight: 600; }
-.progress .round { height: 2px; margin: 1px 0; background: var(--line); }
-.progress .elbow { flex: none; fill: none; stroke: var(--line); stroke-width: 2; }
-.progress .elbow .on { stroke: var(--accent); }
-.progress.forked > .stretch:not(.fork):not(.grp) { margin-top: 14px; }
-.progress.forked > .grp { margin-top: 8px; }
 .bracket { display: flex; justify-content: center; align-items: center; gap: 3px; padding: 0 3px; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; } /* the 3px keeps the words off the box's edge; a name too long for the box is cut with an ellipsis, not at the edge */
 .bracket > svg { flex: none; }
 .bracket > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.player .fold { margin-left: auto; padding: 2px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; line-height: 0; }
+.player .fold:hover { color: var(--fg); }
+.player .fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.player .help + .fold, .player .compare-btn + .fold { margin-left: 4px; }
 .player .help { margin-left: auto; padding: 2px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; line-height: 0; }
 .player .help:hover, .player .help[aria-pressed='true'] { color: var(--accent); }
 /* Compare sits in the card's top row, at the right, so the buttons below keep their room. */
@@ -480,9 +484,26 @@ svg { flex: none; }
 .legend dd { margin: 0 0 6px 19px; color: var(--muted); }
 .legend div:last-child dd { margin-bottom: 0; }
 /* Many lanes: three rows of tabs and half of a fourth, then they scroll (the cut row says there are more). */
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow-y: auto; margin: 8px 0 2px; }
-.tab { padding: 1px 9px; border: 1px dashed var(--line); border-radius: 99px; font-size: 12px; color: var(--muted); }
-.tab.on { border-style: solid; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+/* The lane chip of a stop in a branch, and the list of every lane it opens above the player. */
+.lane-chip { min-width: 0; max-width: min(100%, 320px); padding: 0 8px; border: 0; border-radius: 99px; background: var(--tint); color: var(--fg); font: inherit; font-size: 12px; cursor: pointer; }
+.lane-chip:hover, .lane-chip[aria-expanded='true'] { color: var(--accent-ink); }
+.lane-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lane-chip svg { flex: none; }
+.lane-chip .lane-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane-chip .lane-of { flex: none; color: var(--muted); }
+.lane-list {
+  position: absolute; bottom: calc(100% + 8px); left: 16px; z-index: 6; width: min(340px, calc(100% - 32px)); max-height: calc(8 * 32px + 8px); overflow-y: auto;
+  margin: 0; padding: 4px; box-sizing: border-box; list-style: none; border: 1px solid var(--line); border-radius: 10px; background: var(--box); color: var(--fg); font-weight: 400; box-shadow: 0 6px 20px #0003;
+}
+.lane-list li { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; cursor: pointer; outline: 0; }
+.lane-list li:hover, .lane-list li:focus-visible { background: var(--hover); }
+.lane-list li[aria-selected='true'] { background: var(--tint); font-weight: 600; }
+.lane-list li:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.lane-list .lane-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane-list .lane-steps { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; }
+.lane-list i { flex: none; width: 7px; height: 7px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 50%; }
+.lane-list li.done i { border-color: var(--accent); background: var(--accent); }
+.lane-list li.on i { border-color: var(--accent); background: linear-gradient(to right, var(--accent) 50%, transparent 0); }
 .group-text { color: var(--muted); font-size: 12.5px; }
 .lane-block { margin: 8px 0; padding-left: 10px; border-left: 3px solid var(--accent); }
 .lane-name { font-size: 12px; font-weight: 600; color: var(--accent); }
@@ -1394,7 +1415,7 @@ details.payload .code-block, .dot-card .code-block { max-height: 240px; overflow
 @media (prefers-reduced-motion: reduce) { .pane.states .box .shape, .pane.states .box .tile, .pane.states .box .box-text { transition: none; } }
 /* The zoom buttons sit at the pane's own corner, not beside the navigator. */
 .canvas.nav .compare .react-flow__controls { margin-left: 16px; }
-.pane .player { bottom: 12px; width: calc(100% - 24px); max-width: 460px; max-height: calc(100% - 24px); }
+.pane .player { max-height: calc(100% - 24px); }
 /*
  * Swap: one pane at full width. A swap puts both flows' boxes on the one canvas for a moment (see SwapCanvas): the boxes both flows draw glide on a transition of their transform,
  * the others fade (the fade is on the box inside the node, as the node's own opacity is the diagram's dimming), and the lines fade out before the boxes move and back in once they
@@ -1554,10 +1575,9 @@ details.payload .code-block, .dot-card .code-block { max-height: 240px; overflow
   position: absolute; left: 60px; bottom: 16px; z-index: 4; max-width: min(640px, calc(100% - 76px)); box-sizing: border-box; padding: 7px 12px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--box);
 }
-/* With a flow's card at the foot (.player, 460 wide, in the middle) the key stops 16px short of it: from its left edge (60px in, or past the navigator) to half the canvas less the card's half. */
-.kind-key.beside-player { max-width: max(190px, calc(50% - 230px - 16px - 60px)); }
+/* With the flow player's strip at the foot, the key sits above it (useCardRoom sets --player-h). */
+.kind-key.above-player { bottom: calc(var(--player-h, 0px) + 16px); }
 .canvas.nav .kind-key { left: calc(var(--nav-w) + 60px); }
-.canvas.nav .kind-key.beside-player { max-width: max(190px, calc(50% - 230px - 16px - 60px - var(--nav-w))); }
 .pane .kind-key { top: 8px; left: 8px; bottom: auto; max-width: calc(100% - 16px); padding: 5px 10px; } /* a compared pane's player sits at its foot, so its key sits at the top */
 .kind-row { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 12.5px; }
 /* The lines of a pair side by side, as cards in a panel: the one picked on the canvas is ringed in the accent colour, and a card has two buttons to move its line in the order. */

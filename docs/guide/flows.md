@@ -2,7 +2,7 @@
 
 ## What a step sends
 
-The moving dot shows the `carries` word, else the payload's name. The answer to a `recurse` shows the `returns` word, else the reply's name, and the answer to a `call` the reply's name. The player card lists both, each a row that opens.
+The moving dot shows the `carries` word, else the payload's name. The answer to a `recurse` shows the `returns` word, else the reply's name, and the answer to a `call` the reply's name. The player lists both, each a row that opens.
 
 Point at a dot while paused, in a pane of a comparison too: a card beside it shows the payload, or the reply on the way back, and stays while the pointer is on it.
 
@@ -32,7 +32,7 @@ With no `outcome` the request arrives, and a `call` is answered.
 | `duplicated` | A second copy leaves the first, and the receiver takes both in |
 | `delayed` | Waits partway beside a turning dashed clock, then goes on |
 
-A `reason` is drawn where the outcome happens and on the player card.
+A `reason` is drawn where the outcome happens and on the player.
 
 With `share` the step plays a burst, one request after another: 10 when the share is a multiple of 10, 20 for a multiple of 5, otherwise 100. Those that meet the outcome are spread evenly, never at random. They are named `r1`, `r2` and so on, or by `carries`, each with a ring and a colour of its own, and both copies of a `duplicated` request share them. The others are plain deliveries.
 
@@ -64,13 +64,13 @@ A step with no candidate plays on a dashed line of its own, and so does a step a
 
 ## Repeats, branches and parallel steps
 
-The player moves through stops, one per step, and a branch plays every lane in turn. In a parallel group stop *k* is the *k*-th step of every lane, lit and moving together, and a lane that has run out drops out. A repeat plays once. The card's chip names the group (`Repeats 3 times`, `One of 2`, `At the same time, 2 lanes`), a branch lists its lanes as tabs, and the group's `text` follows.
+The player moves through stops, one per step, and a branch plays every lane in turn. In a parallel group stop *k* is the *k*-th step of every lane, lit and moving together, and a lane that has run out drops out. A repeat plays once. The player's chip names the group (`Repeats 3 times`, `At the same time, 2 lanes`), and the group's `text` follows. In a branch the chip is the lane on show and `2 of 6`, and it opens the list of every lane: a dot each (filled once played, half for the lane on show) and how many steps it has. A lane in the list goes to its first step.
 
 Open channels and shape states at a stop are worked out from the flow's start and the stops before it. In a branch each lane starts from what stood before the branch, and what the last lane left carries on after it.
 
-On the progress bar a box marks a repeat or a parallel group, dashed for a repeat with `until`, which may stop sooner. A branch forks into a row per lane, the way to your lane in the accent colour and the other lanes hollow. A one-lane branch has a bare line going round it: the lane happens only if its label holds. On the canvas, the lanes you are not in are dashed and faint.
+On the progress bar a box marks each group, dashed for a repeat with `until`, which may stop sooner. A branch's box holds the steps of the lane on show and says `2 of 6` (`6 lanes` outside it), with a dot for each lane up to 8. A one-lane branch is dashed and says `Only if`: the lane happens only if its label holds. On the canvas, the lanes you are not in are dashed and faint.
 
-A step with `flow` has an **Open flow** button, which plays that flow on its own level, from its own `states`. A bar on the card leads back to the step, and in the browser so does its Back button. The way back isn't in the address, so a reload drops it.
+A step with `flow` has an **Open flow** button, which plays that flow on its own level, from its own `states`. A bar on the player leads back to the step, and in the browser so does its Back button. The way back isn't in the address, so a reload drops it.
 
 ## Shape states
 

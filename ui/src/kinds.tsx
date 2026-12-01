@@ -82,12 +82,12 @@ function StackedSwatch() {
 /**
  * The key of the lines on the canvas, at its foot: one swatch and name for each kind drawn now, in the order of the list, and the plain line when one is drawn too; then, where the
  * canvas draws them, a trunk (`stacked`: "Stacked lines") and a lane a step plays on among others (`inUse`: "In use"). Nothing when there is none of these. With a flow's card at the
- * foot of the canvas (`underPlayer`) the key keeps to the space left of it.
+ * foot of the canvas (`underPlayer`) the key sits above it.
  */
 export function KindKey({ kinds, plain, stacked = false, inUse = false, underPlayer }: { kinds: readonly KindId[]; plain: boolean; stacked?: boolean; inUse?: boolean; underPlayer?: boolean }) {
   if (kinds.length === 0 && !stacked && !inUse) return null
   return (
-    <div className={underPlayer ? 'kind-key beside-player' : 'kind-key'}>
+    <div className={underPlayer ? 'kind-key above-player' : 'kind-key'}>
       <KeyRow>
         {kinds.map(id => <KeyItem key={id} swatch={<LookSwatch look={KINDS[id].look} />}>{KINDS[id].name}</KeyItem>)}
         {plain && kinds.length > 0 && <KeyItem swatch={<LookSwatch look={PLAIN_LOOK} />}>{PLAIN_NAME}</KeyItem>}

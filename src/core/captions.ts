@@ -22,9 +22,9 @@ export type LegendRow = { kind: GroupKind | null; title: string; text: string }
 
 export const LEGEND: LegendRow[] = [
   { kind: 'repeat', title: 'Repeat', text: 'The same steps again. A solid line is a set number of times, a dashed one can stop sooner. The chip says how many times, or what stops it.' },
-  { kind: 'branch', title: 'Branch', text: 'Only one lane happens. Each row of the bar is a lane, named for what decides it. The lanes you are not in are hollow on the bar and dashed on the canvas.' },
+  { kind: 'branch', title: 'Branch', text: 'Only one lane happens. The box holds the lane you are in, and its chip lists every lane. The lanes you are not in are dashed on the canvas.' },
   { kind: 'parallel', title: 'Same time', text: "Lanes that run together. Each stop lights the next step of every lane." },
-  { kind: null, title: 'The bar', text: 'One cell for each stop, and a row for each lane of a branch. A box holds the stops of each group, and the line under it says what the group is. Point at one for more.' },
+  { kind: null, title: 'The bar', text: 'One cell for each stop. A box holds the stops of each group, and the line under it says what the group is. Point at one for more.' },
   { kind: null, title: 'The label on a line', text: 'How often a repeat runs, or which lane of a same-time group the step is in.' },
 ]
 
@@ -122,4 +122,26 @@ export function progressOf(flow: Flow, stops: Stop[]): Progress {
     k = end + 1
   }
   return { cols: col, rows, cells, brackets }
+}
+
+/** One lane of a branch in the lane list: its name, how many steps it has, its first stop (-1 for a lane with none), and whether it has played (`done`), is on show (`on`) or is to come (`next`). */
+export type LaneRow = { name: string; steps: number; first: number; state: 'done' | 'on' | 'next' }
+
+/**
+ * The lanes of the branch `group` of the bar, for its lane list, with the stop `now` on show. Lanes play in order, so the lanes before the one
+ * on show have played. Before the branch every lane is to come, and after it every lane has played.
+ */
+export function laneRows(progress: Progress, group: number, now: number): LaneRow[] {
+  const b = progress.brackets[group]
+  const mine = progress.cells.filter(c => c.group === group)
+  const count = mine.reduce((n, c) => Math.max(n, c.row + 1), b.lanes.length)
+  const here = mine.find(c => c.stop === now)
+  const after = here === undefined && mine.length > 0 && now > mine[mine.length - 1].stop
+  const rows: LaneRow[] = []
+  for (let r = 0; r < count; r++) {
+    const own = mine.filter(c => c.row === r)
+    const state = here !== undefined ? (r < here.row ? 'done' : r === here.row ? 'on' : 'next') : after ? 'done' : 'next'
+    rows.push({ name: b.lanes[r] ?? '', steps: own.length, first: own[0]?.stop ?? -1, state })
+  }
+  return rows
 }

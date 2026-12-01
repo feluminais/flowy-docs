@@ -195,8 +195,8 @@ public class GroupsTests
         Assert.Contains("Billing", words);
         Assert.Contains("Dispatch", words);
         Assert.Equal(2, Borders(reader, "laneblock").Count);
-        Assert.Equal(2, Boxes(reader).Count); // the branch is a fork, not a box
-        Assert.Equal(6, Borders(reader, "seg").Count); // a cell for each stop
+        Assert.Equal(3, Boxes(reader).Count); // a box for each group, the branch too
+        Assert.Equal(5, Borders(reader, "seg").Count); // a cell for each stop, and of the branch only the first lane's two
         Assert.NotNull(Named(reader, "Open flow: Capture a payment"));
         Assert.False(Named(reader, "Next")!.IsEnabled);
         Press(window, Key.Left, PhysicalKey.ArrowLeft);
@@ -204,23 +204,19 @@ public class GroupsTests
     }
 
     [AvaloniaFact]
-    public void A_branch_shows_its_lanes_as_tabs_with_the_current_one_marked()
+    public void A_branch_is_one_box_with_the_lane_shown_and_a_chip_that_names_it()
     {
         var (_, reader) = Open("1");
         reader.Play("ok", 4); // the lone step of the second lane
-        var tabs = Borders(reader, "tab");
-        Assert.Equal(2, tabs.Count);
-        Assert.Equal(["Card declined"], tabs.Where(t => t.Classes.Contains("on")).Select(t => ((TextBlock)t.Child!).Text).ToList());
-        Assert.Contains("One of 2", Words(reader));
-        // The bar names its rows by the lanes, marks the one shown, and draws the lane that is not shown hollow.
-        var rows = reader.Card.Laid().GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("barlane")).ToList();
-        Assert.Equal(["Card accepted", "Card declined"], rows.Select(t => t.Text).ToList());
-        Assert.Equal(["Card declined"], rows.Where(t => t.Classes.Contains("on")).Select(t => t.Text).ToList());
-        Assert.Equal(2, Borders(reader, "off").Count); // both cells of the first lane
-        // The bar forks into the two lanes and meets again: a way to each lane on both sides, and the way to the lane shown drawn over them.
-        var elbows = reader.Card.Laid().GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Where(p => p.Classes.Contains("elbow")).ToList();
-        Assert.Equal(6, elbows.Count);
-        Assert.Equal(2, elbows.Count(p => p.Classes.Contains("on")));
+        Assert.Empty(Borders(reader, "tab"));
+        Assert.DoesNotContain("One of 2", Words(reader));
+        var chip = Named(reader, "Lanes")!;
+        Assert.Contains("Card declined", chip.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+        Assert.Contains("2 of 2", chip.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+        // The bar draws the branch as a box with the cells of the lane shown, and a dot for each lane: the first played, the second on show.
+        Assert.Equal(3, Boxes(reader).Count);
+        Assert.Equal(["done", "on"], Borders(reader, "lanedot").Select(d => d.Classes.Contains("done") ? "done" : d.Classes.Contains("on") ? "on" : "next").ToList());
+        Assert.DoesNotContain(reader.Card.Laid().GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(), p => p.Classes.Contains("elbow"));
     }
 
     [AvaloniaFact]

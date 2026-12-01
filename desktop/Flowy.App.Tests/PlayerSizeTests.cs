@@ -246,7 +246,7 @@ public class PlayerSizeTests
         reader.Play("checkout", 0);
         Settle(window);
         var row = Named(reader.Card, "Back")!.Parent as StackPanel;
-        Assert.Equal(["Back", "Play", "Next", "Autoplay"], row!.Children.Select(c => AutomationProperties.GetName(c)).Select(name => name == "Pause" ? "Play" : name));
+        Assert.Equal(["Back", "Play", "Next"], row!.Children.Select(c => AutomationProperties.GetName(c)).Select(name => name == "Pause" ? "Play" : name));
     }
 
     [AvaloniaFact]
@@ -327,5 +327,86 @@ public class PlayerSizeTests
         window.MouseUp(above, MouseButton.Left);
         Settle(window);
         Assert.Contains("Step 2 of 3", Words(reader.Card));
+    }
+
+    /// <summary>The control the card stands in: the stage over the canvas.</summary>
+    private static Control Stage(ReaderView reader) => (Control)reader.Card.GetVisualParent()!;
+
+    private static Control BarOf(Control root) => root.GetVisualDescendants().OfType<Control>().First(c => AutomationProperties.GetName(c) == "Step");
+
+    [AvaloniaFact]
+    public void The_strip_spans_the_canvas_between_the_panels()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        reader.Play("checkout", 0);
+        Settle(window);
+        var stage = Stage(reader);
+        var at = reader.Card.TranslatePoint(new Point(0, 0), stage)!.Value;
+        Assert.InRange(at.X, -1, 1);
+        Assert.InRange(reader.Card.Bounds.Width, stage.Bounds.Width - 1, stage.Bounds.Width + 1);
+        Assert.InRange(at.Y + reader.Card.Bounds.Height, stage.Bounds.Height - 1, stage.Bounds.Height + 1);
+        reader.Select("app");
+        Settle(window);
+        var panel = reader.Panel.TranslatePoint(new Point(0, 0), stage)!.Value;
+        var right = reader.Card.TranslatePoint(new Point(reader.Card.Bounds.Width, 0), stage)!.Value;
+        Assert.InRange(right.X, panel.X - 1, panel.X + 1);
+    }
+
+    [AvaloniaFact]
+    public void Hiding_the_step_leaves_the_chips_and_the_controls_and_is_kept()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        try
+        {
+            reader.Play("checkout", 1);
+            Settle(window);
+            Click(reader.Card, "Hide the step");
+            Settle(window);
+            Assert.DoesNotContain("Sends the basket and the address to bring it to, then waits for the total", Words(reader.Card));
+            Assert.Contains("Step 2 of 3", Words(reader.Card));
+            Assert.True(BarOf(reader.Card).IsEffectivelyVisible);
+            reader.Play("checkout", 2);
+            Settle(window);
+            Assert.DoesNotContain("Answers", Words(reader.Card));
+            Click(reader.Card, "Show the step");
+            Settle(window);
+            Assert.Contains("Answers", Words(reader.Card));
+        }
+        finally
+        {
+            if (Named(reader.Card, "Show the step") is not null) Click(reader.Card, "Show the step"); // leave it open for the next test
+        }
+    }
+
+    [AvaloniaFact]
+    public void On_a_wide_strip_the_bar_sits_on_the_line_of_the_buttons()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        reader.Play("checkout", 0);
+        Settle(window);
+        var bar = BarOf(reader.Card).TranslatePoint(new Point(0, BarOf(reader.Card).Bounds.Height / 2), reader.Card)!.Value;
+        var next = Named(reader.Card, "Next")!;
+        var mid = next.TranslatePoint(new Point(0, next.Bounds.Height / 2), reader.Card)!.Value;
+        Assert.InRange(bar.Y, mid.Y - 8, mid.Y + 8);
+    }
+
+    [AvaloniaFact]
+    public void A_narrow_strip_puts_the_bar_on_its_own_row()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        window.Width = 540;
+        reader.Play("checkout", 0);
+        Settle(window);
+        Settle(window);
+        Assert.True(reader.Card.Bounds.Width < 560, $"the strip is {reader.Card.Bounds.Width} wide");
+        var bar = BarOf(reader.Card);
+        var bottom = bar.TranslatePoint(new Point(0, bar.Bounds.Height), reader.Card)!.Value.Y;
+        var next = Named(reader.Card, "Next")!;
+        Assert.True(bottom <= next.TranslatePoint(new Point(0, 0), reader.Card)!.Value.Y, "the bar is over the buttons");
+        Assert.DoesNotContain("Next", Words(next)); // its name stays for a screen reader
     }
 }

@@ -6344,6 +6344,79 @@
     },
     {
       "folder": "docs/showcase/flowy",
+      "rel": "flows/many-lanes.yaml",
+      "data": {
+        "name": "Six ways a card payment ends",
+        "view": "structure",
+        "groups": {
+          "outcome": {
+            "kind": "branch",
+            "text": "Only one lane happens."
+          }
+        },
+        "steps": [
+          {
+            "from": "branch-from",
+            "text": "Takes the card payment"
+          },
+          {
+            "from": "branch-from",
+            "to": "branch-a",
+            "text": "Hands the order on",
+            "group": "outcome",
+            "lane": "The card is accepted"
+          },
+          {
+            "from": "branch-a",
+            "to": "branch-from",
+            "text": "Confirms it",
+            "group": "outcome"
+          },
+          {
+            "from": "branch-from",
+            "to": "branch-b",
+            "text": "Tells the customer",
+            "group": "outcome",
+            "lane": "The card is declined"
+          },
+          {
+            "from": "branch-from",
+            "to": "branch-b",
+            "text": "Asks for the code",
+            "group": "outcome",
+            "lane": "The bank asks for a code"
+          },
+          {
+            "from": "branch-from",
+            "to": "branch-b",
+            "text": "Gives up waiting",
+            "group": "outcome",
+            "lane": "The code times out"
+          },
+          {
+            "from": "branch-from",
+            "to": "branch-b",
+            "text": "Asks for another card",
+            "group": "outcome",
+            "lane": "The card has expired"
+          },
+          {
+            "from": "branch-from",
+            "to": "branch-b",
+            "text": "Tries again later",
+            "group": "outcome",
+            "lane": "The bank is down"
+          },
+          {
+            "from": "branch-from",
+            "text": "Carries on after the branch"
+          }
+        ]
+      },
+      "text": "name: Six ways a card payment ends\nview: structure\ngroups:\n  outcome:\n    kind: branch\n    text: Only one lane happens.\nsteps:\n  - from: branch-from\n    text: Takes the card payment\n  - from: branch-from\n    to: branch-a\n    text: Hands the order on\n    group: outcome\n    lane: The card is accepted\n  - from: branch-a\n    to: branch-from\n    text: Confirms it\n    group: outcome\n  - from: branch-from\n    to: branch-b\n    text: Tells the customer\n    group: outcome\n    lane: The card is declined\n  - from: branch-from\n    to: branch-b\n    text: Asks for the code\n    group: outcome\n    lane: The bank asks for a code\n  - from: branch-from\n    to: branch-b\n    text: Gives up waiting\n    group: outcome\n    lane: The code times out\n  - from: branch-from\n    to: branch-b\n    text: Asks for another card\n    group: outcome\n    lane: The card has expired\n  - from: branch-from\n    to: branch-b\n    text: Tries again later\n    group: outcome\n    lane: The bank is down\n  - from: branch-from\n    text: Carries on after the branch\n"
+    },
+    {
+      "folder": "docs/showcase/flowy",
       "rel": "flows/open-channels.yaml",
       "data": {
         "name": "Every open channel",

@@ -36,6 +36,7 @@ internal sealed class PaneFlow
         _playback = new Playback(new PlaybackHooks(PlayWhere, () => _canvas.StepMoving, Draw, _canvas.Clock.After, _canvas.Clock));
         _player.Back += () => Step(-1);
         _player.Next += () => Step(1);
+        _player.GoTo += GoTo;
         _player.Play += _playback.TogglePlay;
         _player.Autoplay += _playback.ToggleAuto;
         _player.Clock = _canvas.Clock;

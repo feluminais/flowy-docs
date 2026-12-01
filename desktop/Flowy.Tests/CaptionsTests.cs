@@ -41,7 +41,16 @@ public class CaptionsTests
             var flow = model.Flows[id];
             var stops = Structure.Stops(flow);
             Assert.Equal(JsonDump.Pretty(f["captions"]), JsonDump.Pretty(new JsonArray(stops.Select(s => (JsonNode?)CaptionNode(Captions.Of(flow, s))).ToArray())));
-            Assert.Equal(JsonDump.Pretty(f["progress"]), JsonDump.Pretty(ProgressNode(Captions.ProgressOf(flow, stops))));
+            var progress = Captions.ProgressOf(flow, stops);
+            Assert.Equal(JsonDump.Pretty(f["progress"]), JsonDump.Pretty(ProgressNode(progress)));
+            var branches = progress.Brackets.Select((b, g) => (b, g)).Where(x => x.b.Kind == "branch").Select(x => x.g);
+            var lanes = new JsonArray(branches.Select(g => (JsonNode?)new JsonObject
+            {
+                ["group"] = g,
+                ["byStop"] = new JsonArray(stops.Select((_, k) => (JsonNode?)new JsonArray(Captions.LaneRows(progress, g, k).Select(r => (JsonNode?)new JsonObject
+                    { ["name"] = r.Name, ["steps"] = r.Steps, ["first"] = r.First, ["state"] = r.State }).ToArray())).ToArray()),
+            }).ToArray());
+            Assert.Equal(JsonDump.Pretty(f["lanes"]), JsonDump.Pretty(lanes));
         }
     }
 

@@ -25,6 +25,8 @@ internal static class Icons
     public const string StepBack = "M13.971 4.285A2 2 0 0 1 17 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432zM21 20V4";
     public const string Home = "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
     public const string ChevronRight = "M0 0m9 18 6-6-6-6";
+    public const string ChevronUp = "M0 0m6 15 6-6 6 6";
+    public const string ChevronDown = "M0 0m6 9 6 6 6-6";
     public const string ArrowRight = "M5 12h14M0 0m12 5 7 7-7 7";
     public const string ArrowLeft = "M0 0m12 19-7-7 7-7M19 12H5";
     public const string File = "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5";

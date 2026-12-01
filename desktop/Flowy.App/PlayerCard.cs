@@ -40,7 +40,10 @@ internal sealed record PlayerView(
     public object? Code { get; init; }
 }
 
-/// <summary>The card at the bottom while a flow plays: which stop, the group it is in, who talks to whom, what happens, and Back, Next and Stop.</summary>
+/// <summary>
+/// The strip docked at the foot of the canvas while a flow plays, as wide as the room between the panels: which stop and the group it is in, who talks to whom and what
+/// happens (the step, which the fold button hides), and one line of controls with the bar. Under <see cref="Narrow"/> wide the bar takes a row of its own.
+/// </summary>
 internal sealed class PlayerCard : Border
 {
     public event Action? Back;
@@ -89,13 +92,23 @@ internal sealed class PlayerCard : Border
     /// <summary>The reader chose to go back to the flow this one was opened from.</summary>
     public event Action? BackToFlow;
 
+    /// <summary>A lane was picked in the lane list: go to this stop, the lane's first.</summary>
+    public event Action<int>? GoTo;
+
     /// <summary>The reader chose Compare (the button is there only on the reader's own card).</summary>
     public event Action? CompareClicked;
 
     // Whether the legend is open. It stays as the reader left it for as long as the app runs, and every card shares it, so the two cards of a comparison never disagree.
     private static bool s_legend;
+    // Whether the step is hidden, leaving the chips and the controls. Kept the same way as the legend.
+    private static bool s_folded;
+
+    /// <summary>A strip narrower than this puts the bar on a row of its own above the buttons, and Back, Next and Stop show only their icons. The browser's strip has the same (style.css).</summary>
+    internal const double Narrow = 560;
     private readonly bool _inPane;
     private PlayerView? _shown;
+    // The lane list of the stop on show, while it is open: it sits above the card's content, as the Compare flyout does.
+    private IReadOnlyList<LaneRow>? _lanes;
     private string? _compareOff;
 
     /// <summary>
@@ -106,11 +119,9 @@ internal sealed class PlayerCard : Border
     {
         AreaStyles.Add(this, "Player");
         _inPane = inPane;
-        Classes.Add("card");
-        HorizontalAlignment = HorizontalAlignment.Stretch; // 520 wide when there is room, centred: its words never make it wider or narrower
+        Classes.Add("strip");
+        HorizontalAlignment = HorizontalAlignment.Stretch;
         VerticalAlignment = VerticalAlignment.Bottom;
-        MaxWidth = 520;
-        Margin = inPane ? new Thickness(10, 0, 10, 12) : new Thickness(16, 24, 16, 24);
         IsVisible = false;
     }
 
@@ -173,30 +184,36 @@ internal sealed class PlayerCard : Border
         return button;
     }
 
-    /// <summary>A branch's lanes on the bar: a name 14 high over a strip 8 high (the cell and the room round it to point at), 4 apart, so a strip's middle is 18 down its lane.</summary>
-    private const double LaneName = 14, LaneGap = 4, Lane = 26, Strip = 18, ElbowWidth = 16;
+    /// <summary>The most lanes a branch's box draws a dot for; past that its words say how many. The browser's bar has the same (MOST_DOTS).</summary>
+    private const int MostDots = 8;
 
-    /// <summary>
-    /// Where a branch splits, or with <paramref name="join"/> where its lanes meet again: straight lines with square corners between the bar's line and each of
-    /// <paramref name="rows"/> lanes. The way to lane <paramref name="on"/> is drawn over the rest in the accent (-1 for none). The browser's Elbow draws the same.
-    /// </summary>
-    private static Control Elbow(int rows, int on, bool join)
+    /// <summary>What a branch's box says: the lane on show of how many, how many lanes outside it, or "Only if" for a branch of one lane.</summary>
+    internal static string BranchWords(IReadOnlyList<LaneRow> rows)
     {
-        static double Y(int r) => r * Lane + Strip;
-        string Way(int r) => join
-            ? FormattableString.Invariant($"M0,{Y(r)} H{ElbowWidth / 2} V{Y(0)} H{ElbowWidth}")
-            : FormattableString.Invariant($"M0,{Y(0)} H{ElbowWidth / 2} V{Y(r)} H{ElbowWidth}");
-        var canvas = new Avalonia.Controls.Canvas { Width = ElbowWidth, Height = Y(rows - 1) + 2, VerticalAlignment = VerticalAlignment.Top };
-        for (var r = 0; r < rows; r++) canvas.Children.Add(new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(Way(r)), Classes = { "elbow" } });
-        if (on >= 0) canvas.Children.Add(new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse(Way(on)), Classes = { "elbow", "on" } });
-        return canvas;
+        var on = rows.ToList().FindIndex(r => r.State == "on");
+        return rows.Count <= 1 ? "Only if" : on >= 0 ? $"{on + 1} of {rows.Count}" : $"{rows.Count} lanes";
+    }
+
+    /// <summary>A dot for each lane, filled once it has played and half for the lane on show. For the eye only: the words beside it say the same.</summary>
+    private static Control LaneDots(IReadOnlyList<LaneRow> rows)
+    {
+        var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(4, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        foreach (var r in rows)
+        {
+            var dot = new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(2.5), BorderThickness = new Thickness(1) };
+            dot.Classes.Add("lanedot");
+            dot.Classes.Add(r.State);
+            if (r.State == "on") dot.Child = new Border { Width = 1.5, HorizontalAlignment = HorizontalAlignment.Left, Classes = { "half" } };
+            dots.Children.Add(dot);
+        }
+        return dots;
     }
 
     /// <summary>
     /// How far a flow has got: a cell for each stop, filled up to the stop shown. A repeat or parallel group is boxed, with the line that says what it is at the
-    /// foot of the box, and a box with an <c>until</c> is dashed (it may stop before its last time). A branch is a fork: the bar splits into a row for each lane,
-    /// each named, and meets again when steps follow; an "only if" has an empty way round. The lanes the stop shown is not in are hollow. A cell says its lane
-    /// and a group says what it means when you point at it.
+    /// foot of the box, and a box with an <c>until</c> is dashed (it may stop before its last time). A branch is a box too, however many lanes it has: the cells of
+    /// the lane on show (the first lane outside the branch), which of how many it is, and a dot for each lane (see <see cref="Captions.LaneRows"/>); an "only if" is
+    /// dashed. A cell says its lane and a group says what it means when you point at it.
     /// </summary>
     private Control Bar(Progress progress, int now, IReadOnlyList<Change?>? changes)
     {
@@ -234,7 +251,6 @@ internal sealed class PlayerCard : Border
                 _fill.Classes.Add("fill");
                 segment.Child = _fill;
             }
-            if (here is not null && cell.Group >= 0 && cell.Group == here.Group && progress.Brackets[cell.Group].Kind == "branch" && cell.Row != here.Row) segment.Classes.Add("off");
             var change = ChangeAt(cell);
             if (change is { } kind) segment.Classes.Add("chg-" + BoxControl.Word(kind));
             // A strip four pixels high is hard to point at, so each sits in a taller one that takes the pointer.
@@ -263,39 +279,6 @@ internal sealed class PlayerCard : Border
             }
             return cells;
         }
-        Control Fork(Bracket b, int group, List<Cell> mine)
-        {
-            var rows = Math.Max(b.Lanes.Count, mine.Max(c => c.Row) + 1);
-            var ways = rows == 1 ? 2 : rows; // an "only if" may also go round its lane
-            var on = here is not null && here.Group == group ? here.Row : -1;
-            var lanes = new StackPanel { Spacing = LaneGap };
-            var byRow = mine.ToLookup(c => c.Row);
-            for (var r = 0; r < ways; r++)
-            {
-                var name = new TextBlock { Text = r < b.Lanes.Count ? b.Lanes[r] : "", Height = LaneName };
-                name.Classes.Add("barlane");
-                if (r == on) name.Classes.Add("on");
-                Control way = r < rows ? Cells(b, byRow[r]) : new Border { Height = 2, Margin = new Thickness(0, 3), Classes = { "round" } };
-                lanes.Children.Add(new StackPanel { Children = { name, way } });
-            }
-            var fork = new DockPanel { VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent };
-            var split = Elbow(ways, on, false);
-            DockPanel.SetDock(split, Dock.Left);
-            fork.Children.Add(split);
-            if (b.To + 1 < progress.Cols)
-            {
-                var join = Elbow(ways, on, true);
-                DockPanel.SetDock(join, Dock.Right);
-                fork.Children.Add(join);
-            }
-            fork.Children.Add(lanes);
-            // Many lanes: five and half of a sixth, then the lanes and their elbows scroll together, kept on the lane this stop is in and its cells.
-            var scroll = Scrolled(fork, 5.5 * Lane, "barlane", below: Lane - LaneName - LaneGap);
-            scroll.VerticalAlignment = VerticalAlignment.Top;
-            return scroll;
-        }
-        // On a bar with a fork, the rest sits level with the first lane's strip.
-        var forked = progress.Brackets.Any(b => b.Kind == "branch");
         var strip = new Grid { ColumnSpacing = 3, Margin = new Thickness(0, 4) };
         for (var i = 0; i < parts.Count; i++)
         {
@@ -305,28 +288,25 @@ internal sealed class PlayerCard : Border
             {
                 part = Cell(plainAt[at]);
                 // At the top of its column, not centred in it: a box beside it is taller, and its line would otherwise sit lower or higher than this one.
-                (part.VerticalAlignment, part.Margin) = (VerticalAlignment.Top, new Thickness(0, forked ? Strip - 4 : 0, 0, 0));
-            }
-            else if (progress.Brackets[group].Kind == "branch")
-            {
-                // A fork reaches over the gap to its neighbours, so its line runs on from them: the bar's gap, and a box's margin too. None at an end.
-                double Reach(int n) => n < 0 || n >= parts.Count ? 0 : parts[n].Group >= 0 && progress.Brackets[parts[n].Group].Kind != "branch" ? -8 : -3;
-                part = Fork(progress.Brackets[group], group, inGroup[group]);
-                part.Margin = new Thickness(Reach(i - 1), 0, Reach(i + 1), 0);
-                ToolTip.SetTip(part, progress.Brackets[group].Title);
+                (part.VerticalAlignment, part.Margin) = (VerticalAlignment.Top, new Thickness(0));
             }
             else
             {
                 var b = progress.Brackets[group];
-                var cells = Cells(b, inGroup[group]);
+                var branch = b.Kind == "branch";
+                // A branch draws the cells of one lane: the lane on show, or the first outside the branch.
+                var lanes = branch ? Captions.LaneRows(progress, group, now) : [];
+                var row = branch && here is not null && here.Group == group ? here.Row : 0;
+                var cells = Cells(b, branch ? inGroup[group].Where(c => c.Row == row) : inGroup[group]);
                 var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(3, 0, 3, 2) };
                 label.Children.Add(Icons.Make(Icons.ForKind(b.Kind), "chipicon", 11));
-                label.Children.Add(new TextBlock { Text = b.Text, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "muted" } });
+                label.Children.Add(new TextBlock { Text = branch ? BranchWords(lanes) : b.Text, FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "muted" } });
+                if (lanes.Count > 1 && lanes.Count <= MostDots) label.Children.Add(LaneDots(lanes));
                 var box = new Rectangle();
                 box.Classes.Add("box");
-                if (b.Maybe) box.Classes.Add("maybe");
-                // A box's strip is 7 down it and a plain one 4, so the box rises by the difference and, on a forked bar, drops by the rest.
-                part = new Grid { Margin = new Thickness(5, (forked ? Strip : 4) - 7, 5, 0), VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent, Children = { box, new StackPanel { Margin = new Thickness(5, 3, 5, 0), Children = { cells, label } } } };
+                if (b.Maybe || (branch && lanes.Count <= 1)) box.Classes.Add("maybe");
+                // A box's strip is 7 down it and a plain one 4, so the box rises by the difference.
+                part = new Grid { Margin = new Thickness(5, -3, 5, 0), VerticalAlignment = VerticalAlignment.Top, Background = Brushes.Transparent, Children = { box, new StackPanel { Margin = new Thickness(5, 3, 5, 0), Children = { cells, label } } } };
                 ToolTip.SetTip(part, b.Title);
             }
             strip.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(group < 0 ? 1 : progress.Brackets[group].To - progress.Brackets[group].From + 1, GridUnitType.Star)));
@@ -336,19 +316,83 @@ internal sealed class PlayerCard : Border
         return strip;
     }
 
-    /// <summary>
-    /// <paramref name="content"/> in a box at most <paramref name="height"/> high that scrolls, with the scroll kept on its child that is on (the lane
-    /// this stop is in, of class <paramref name="kind"/>), which may be deep inside it, and <paramref name="below"/> pixels under that child.
-    /// </summary>
-    private static ScrollViewer Scrolled(Control content, double height, string kind, double below = 0)
+    /// <summary>"1 step", "2 steps".</summary>
+    private static string StepsWord(int n) => n == 1 ? "1 step" : $"{n} steps";
+
+    /// <summary>The chip of a stop in a branch: the lane on show (cut with an ellipsis when long), which of how many, and a caret. It opens and closes the lane list.</summary>
+    private Button LaneChip(IReadOnlyList<LaneRow> rows)
     {
-        var scroll = new ScrollViewer { Content = content, MaxHeight = height, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-        scroll.Loaded += (_, _) =>
+        var on = Math.Max(0, rows.ToList().FindIndex(r => r.State == "on"));
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
+        content.Children.Add(Icons.Make(Icons.ForKind("branch"), "chipicon", 12));
+        content.Children.Add(new TextBlock { Text = rows.Count > 0 ? rows[on].Name : "", MaxWidth = 240, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "lanename" } });
+        content.Children.Add(new TextBlock { Text = $"{on + 1} of {rows.Count}", Classes = { "muted" } });
+        content.Children.Add(Icons.Make(Icons.ChevronUp, "chipicon", 12));
+        var chip = new Button { Content = content };
+        chip.Classes.Add("lanechip");
+        if (_lanes is not null) chip.Classes.Add("on");
+        AutomationProperties.SetName(chip, "Lanes");
+        ToolTip.SetTip(chip, "Lanes");
+        chip.Click += (_, _) =>
         {
-            if (content.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Classes.Contains(kind) && c.Classes.Contains("on")) is { } on && on.TranslatePoint(default, content) is { } at)
-                scroll.Offset = new Vector(0, Math.Max(0, at.Y + on.Bounds.Height + below - scroll.Viewport.Height));
+            _lanes = _lanes is null ? rows : null;
+            if (_shown is { } again) Show(again);
         };
-        return scroll;
+        return chip;
+    }
+
+    /// <summary>The list of every lane of the branch: a dot (filled once played, half for the lane on show), the name and how many steps. A row goes to the lane's first step.</summary>
+    private Control LaneList(IReadOnlyList<LaneRow> rows)
+    {
+        var list = new StackPanel { Spacing = 2 };
+        foreach (var r in rows)
+        {
+            var dot = new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(3.5), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+            dot.Classes.Add("lanedot");
+            dot.Classes.Add(r.State);
+            if (r.State == "on") dot.Child = new Border { Width = 2.5, HorizontalAlignment = HorizontalAlignment.Left, Classes = { "half" } };
+            var steps = new TextBlock { Text = StepsWord(r.Steps), Classes = { "muted" }, Margin = new Thickness(12, 0, 0, 0) };
+            DockPanel.SetDock(dot, Dock.Left);
+            DockPanel.SetDock(steps, Dock.Right);
+            var name = new TextBlock { Text = r.Name, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0, 0, 0) };
+            var row = new Button { Content = new DockPanel { Children = { dot, steps, name } }, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            row.Classes.Add("lanerow");
+            if (r.State == "on") row.Classes.Add("on");
+            AutomationProperties.SetName(row, r.Name);
+            AutomationProperties.SetItemStatus(row, r.State == "on" ? "On" : r.State == "done" ? "Played" : "");
+            var first = r.First;
+            row.Click += (_, _) =>
+            {
+                _lanes = null;
+                if (first >= 0) GoTo?.Invoke(first);
+                else if (_shown is { } again) Show(again);
+            };
+            list.Children.Add(row);
+        }
+        var box = new Border { Child = new ScrollViewer { Content = list, MaxHeight = 8 * 32 + 8, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }, Padding = new Thickness(4), CornerRadius = new CornerRadius(10), MaxWidth = 340, HorizontalAlignment = HorizontalAlignment.Left };
+        box.Classes.Add("lanelist");
+        return box;
+    }
+
+    /// <summary>Esc closes the lane list while it is open, ahead of the reader's own keys (which would stop the flow).</summary>
+    private void EscapeLanes(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || _lanes is null) return;
+        e.Handled = true;
+        _lanes = null;
+        if (_shown is { } again) Show(again);
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        TopLevel.GetTopLevel(this)?.AddHandler(KeyDownEvent, EscapeLanes, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        TopLevel.GetTopLevel(this)?.RemoveHandler(KeyDownEvent, EscapeLanes);
+        base.OnDetachedFromVisualTree(e);
     }
 
     /// <summary>What the chips, the bar and the labels on lines mean, in the words core gives it (see <see cref="Captions.Legend"/>).</summary>
@@ -487,6 +531,11 @@ internal sealed class PlayerCard : Border
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
+        if (e.WidthChanged && (e.PreviousSize.Width < Narrow) != (e.NewSize.Width < Narrow) && _shown is { } shown && (_every is null || _reserveFor.Key is null))
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_shown == shown && IsVisible) Show(shown);
+            });
         if (e.WidthChanged && _every is not null && _reserveFor.Key is not null && Math.Round(ContentWidth()) != _reserveFor.Width && _shown is { } v)
             Dispatcher.UIThread.Post(() =>
             {
@@ -496,7 +545,7 @@ internal sealed class PlayerCard : Border
 
     /// <summary>The width the card's content gets: the card's own, once it has one, less its padding and border.</summary>
     private double ContentWidth() =>
-        (Bounds.Width > 0 ? Bounds.Width : MaxWidth) - Padding.Left - Padding.Right - BorderThickness.Left - BorderThickness.Right;
+        (Bounds.Width > 0 ? Bounds.Width : 520) - Padding.Left - Padding.Right - BorderThickness.Left - BorderThickness.Right;
 
     private void Reserve(Every? every)
     {
@@ -548,12 +597,12 @@ internal sealed class PlayerCard : Border
         return widest;
     }
 
-    /// <summary>What the card shows of one stop above its buttons: the trail back and the chips (<c>Top</c>), then the legend, the group's words, the bar, the keys and each step.</summary>
+    /// <summary>What the strip shows of one stop above its controls: the trail back and the chips (<c>Top</c>), then the legend, the group's words, the keys and each step.</summary>
     private (StackPanel Top, StackPanel Column) Parts(PlayerView v)
     {
         var grouped = v.Progress.Brackets.Count > 0; // the legend explains groups, so a flow with none has no button
         var top = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
-        var column = new StackPanel { Spacing = 8 };
+        var column = new StackPanel { Spacing = 8, Margin = new Thickness(0, 4, 0, 0) }; // the state key's marks reach a little above their line, and the part scrolls, so it would cut them
         if (v.Trail is { } trail)
         {
             var back = Tool(Icons.ArrowLeft, $"Back to “{trail.Name}”, step {trail.Step}", () => BackToFlow?.Invoke());
@@ -563,8 +612,20 @@ internal sealed class PlayerCard : Border
             top.Children.Add(back);
         }
         var chips = new List<Control> { Chrome.Chip(v.FlowName, Icons.Play), Chrome.Chip($"Step {v.Stop + 1} of {v.Count}", null, "accent") };
-        if (v.Caption.Chip != "") chips.Add(Chrome.Chip(v.Caption.Chip, Icons.ForKind(v.Kind)));
+        // A stop in a branch has the lane chip in place of the group's words: its lane, of how many, and the list of every lane.
+        var branch = v.Kind == "branch" ? v.Progress.Cells.FirstOrDefault(c => c.Stop == v.Stop)?.Group ?? -1 : -1;
+        if (branch >= 0) chips.Add(LaneChip(Captions.LaneRows(v.Progress, branch, v.Stop)));
+        else if (v.Caption.Chip != "") chips.Add(Chrome.Chip(v.Caption.Chip, Icons.ForKind(v.Kind)));
         var head = new DockPanel { LastChildFill = true };
+        var fold = Tool(s_folded ? Icons.ChevronUp : Icons.ChevronDown, null, () =>
+        {
+            s_folded = !s_folded;
+            if (_shown is { } again) Show(again);
+        }, name: s_folded ? "Show the step" : "Hide the step");
+        fold.Classes.Add("legendbutton");
+        ToolTip.SetTip(fold, s_folded ? "Show the step" : "Hide the step");
+        DockPanel.SetDock(fold, Dock.Right);
+        head.Children.Add(fold);
         if (grouped)
         {
             var help = Tool(Icons.Help, null, () =>
@@ -592,24 +653,19 @@ internal sealed class PlayerCard : Border
         head.Children.Add(Chrome.Chips([.. chips]));
         top.Children.Add(head);
         if (grouped && s_legend) column.Children.Add(LegendBlock());
-        if (v.Caption.Tabs.Count > 0)
-        {
-            var tabs = new WrapPanel { Orientation = Orientation.Horizontal };
-            for (var i = 0; i < v.Caption.Tabs.Count; i++)
-            {
-                var tab = new Border { Child = new TextBlock { Text = v.Caption.Tabs[i] }, Margin = new Thickness(0, 0, 6, 4) };
-                tab.Classes.Add("tab");
-                if (i == v.Caption.Tab) tab.Classes.Add("on");
-                tabs.Children.Add(tab);
-            }
-            column.Children.Add(Scrolled(tabs, 84, "tab")); // three rows and half of a fourth (24 each), then they scroll
-        }
         if (v.Caption.Text != "") column.Children.Add(new SelectableTextBlock { Text = v.Caption.Text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Classes = { "muted" } });
-        // The cells are four pixels high: the strip that takes a click or a drag reaches 8 more each way, into the room between the card's lines. When the bar comes
-        // first, the room above it is the chips' margin, outside the part that scrolls, so the strip takes that room inside instead.
-        var first = column.Children.Count == 0;
-        if (first) top.Margin = new Thickness(0);
-        var bar = new Border { Background = Brushes.Transparent, Child = Bar(v.Progress, v.Stop, v.Changes), Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(0, 8), Margin = new Thickness(0, first ? 0 : -8, 0, -8) };
+        // The key: one mark for each state that is on the canvas now, drawn as it looks there.
+        if (v.States is { Count: > 0 } && StateKey.Of(v.States) is { } key) column.Children.Add(key);
+        if (v.ChannelKinds is { Count: > 0 } kinds) column.Children.Add(ChannelKey.Of(kinds));
+        foreach (var step in v.Steps) column.Children.Add(Block(step, v.Steps.Count > 1));
+        if (SourceList.Of(v.Code, "Flow source") is { } flowSource) column.Children.Add(flowSource);
+        return (top, column);
+    }
+
+    /// <summary>The bar, which takes a click or a drag: its cells are four pixels high, so the part that takes the pointer reaches 8 more each way.</summary>
+    private Control BarControl(PlayerView v)
+    {
+        var bar = new Border { Background = Brushes.Transparent, Child = Bar(v.Progress, v.Stop, v.Changes), Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(0, 8), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(bar, "Step");
         AutomationProperties.SetHelpText(bar, $"Step {v.Stop + 1} of {v.Count}");
         bar.PointerPressed += (_, e) =>
@@ -624,25 +680,17 @@ internal sealed class PlayerCard : Border
             if (hit is { } cell) ScrubTo?.Invoke(cell.Stop, cell.Fraction);
             e.Handled = true;
         };
-        column.Children.Add(bar);
-        // The key: one mark for each state that is on the canvas now, drawn as it looks there.
-        if (v.States is { Count: > 0 } && StateKey.Of(v.States) is { } key) column.Children.Add(key);
-        if (v.ChannelKinds is { Count: > 0 } kinds) column.Children.Add(ChannelKey.Of(kinds));
-        foreach (var step in v.Steps) column.Children.Add(Block(step, v.Steps.Count > 1));
-        if (SourceList.Of(v.Code, "Flow source") is { } flowSource) column.Children.Add(flowSource);
-        return (top, column);
+        return bar;
     }
 
-    /// <summary>The buttons under the parts, and the card put together.</summary>
+    /// <summary>The line of controls under the step (Back, Play, Next, the bar, Autoplay, the speed, Stop), and the strip put together.</summary>
     private void Buttons(PlayerView v, StackPanel top, StackPanel column, string? keyboard)
     {
-        var buttons = new DockPanel { Margin = new Thickness(0, 14, 0, 0), LastChildFill = false }; // the 8 between the card's lines and 6 more
-        var stop = Tool(Icons.Close, "Stop", () => Stop?.Invoke(), !_inPane);
+        var narrow = Bounds.Width > 0 && Bounds.Width < Narrow;
+        var stop = Tool(Icons.Close, narrow ? null : "Stop", () => Stop?.Invoke(), !_inPane, name: "Stop");
         if (_inPane) GreyedWith(stop, "Close the comparison to stop");
-        stop.Margin = new Thickness(16, 0, 0, 0);
-        DockPanel.SetDock(stop, Dock.Right);
-        buttons.Children.Add(stop);
-        var back = Tool(Icons.StepBack, "Back", () => BackClicked(v), v.Stop > 0 || v.Moving);
+        stop.Margin = new Thickness(8, 0, 0, 0);
+        var back = Tool(Icons.StepBack, narrow ? null : "Back", () => BackClicked(v), v.Stop > 0 || v.Moving, name: "Back");
         if (BackTip(v.Stop, v.Moving) is { } tip)
         {
             if (back.IsEnabled) ToolTip.SetTip(back, tip);
@@ -659,7 +707,7 @@ internal sealed class PlayerCard : Border
             auto.Classes.Add("on");
             AutomationProperties.SetItemStatus(auto, "On"); // the tint is not the only copy of it
         }
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { back, play, Tool(Icons.StepForward, "Next", () => Next?.Invoke(), v.Stop < v.Count - 1), auto } };
+        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { back, play, Tool(Icons.StepForward, narrow ? null : "Next", () => Next?.Invoke(), v.Stop < v.Count - 1, name: "Next") } };
         var speeds = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(8, 0, 0, 0) };
         speeds.Classes.Add("speed");
         ToolTip.SetTip(speeds, "Speed (S)");
@@ -679,17 +727,40 @@ internal sealed class PlayerCard : Border
             }
             speeds.Children.Add(button);
         }
-        DockPanel.SetDock(speeds, Dock.Right);
-        buttons.Children.Add(speeds);
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { auto, speeds, stop } };
+        // Wide: one line with the bar taking the room between the buttons. Narrow: the bar on a row of its own, the buttons under it.
+        var bar = BarControl(v);
+        var buttons = new Grid { Margin = new Thickness(0, 8, 0, 0), ColumnSpacing = 12 };
+        if (narrow)
+        {
+            buttons.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)];
+            buttons.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)];
+            Grid.SetColumnSpan(bar, 3);
+            Grid.SetRow(left, 1);
+            Grid.SetRow(right, 1);
+            Grid.SetColumn(right, 2);
+        }
+        else
+        {
+            buttons.ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)];
+            Grid.SetColumn(bar, 1);
+            Grid.SetColumn(right, 2);
+        }
         buttons.Children.Add(left);
+        buttons.Children.Add(bar);
+        buttons.Children.Add(right);
         // The flyout from the Compare button sits above the card's content. The last rebuild still holds it, so it is let go of before it is given a new place.
         Detach(_picker);
         // The card never grows past the canvas (or its pane, which sets MaxHeight): its name and its buttons stay, and what is between them scrolls.
         DockPanel.SetDock(top, Dock.Top);
         DockPanel.SetDock(buttons, Dock.Bottom);
         var middle = new ScrollViewer { Content = column, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-        Control body = new DockPanel { Children = { top, buttons, middle } };
-        Child = _picker is null ? body : new StackPanel { Spacing = 10, Children = { _picker, body } };
+        Control body = s_folded ? new DockPanel { Children = { top, buttons } } : new DockPanel { Children = { top, buttons, middle } };
+        if (s_folded) top.Margin = new Thickness(0);
+        // The lane list of a stop in a branch belongs to that stop: a step elsewhere closes it.
+        if (_lanes is not null && v.Kind != "branch") _lanes = null;
+        Control? above = _picker ?? (_lanes is { } lanes ? LaneList(lanes) : null);
+        Child = above is null ? body : new StackPanel { Spacing = 10, Children = { above, body } };
         IsVisible = true;
         FollowFill();
         if (keyboard is not null) Dispatcher.UIThread.Post(() => RestoreKeyboard(keyboard));
