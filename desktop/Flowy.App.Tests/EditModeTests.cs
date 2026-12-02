@@ -319,7 +319,7 @@ public class EditModeTests
     }
 
     [AvaloniaFact]
-    public async Task A_press_and_release_in_place_still_opens_the_boxs_panel_in_edit_mode()
+    public void A_press_and_release_in_place_still_opens_the_boxs_panel_in_edit_mode()
     {
         var (temp, _, window, reader) = Open();
         using var _ = temp;
@@ -329,7 +329,8 @@ public class EditModeTests
         var at = Where(window, reader.Canvas, "api", 100, 25);
         window.MouseDown(at, MouseButton.Left);
         window.MouseUp(at, MouseButton.Left);
-        await Until(() => reader.SelectedBoxId == "api");
+        TestApp.Pass(ReaderView.DoubleClickMilliseconds); // a shape that opens waits out the double-click before its panel shows
+        Assert.Equal("api", reader.SelectedBoxId);
         Assert.NotNull(reader.Panel.CurrentObjectEditor);
     }
 

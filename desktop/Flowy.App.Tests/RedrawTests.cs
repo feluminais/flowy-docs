@@ -27,7 +27,18 @@ public class RedrawTests
     {
         ["nothing open"] = (_, _) => { },
         ["the details of a shape"] = (_, reader) => reader.OpenObject("api"),
-        ["a flow playing"] = (_, reader) => reader.Play("checkout", 1),
+        ["a flow started"] = (_, reader) =>
+        {
+            reader.GoTo("shop"); // the level the flow plays on
+            reader.Play("checkout");
+        },
+        ["a flow playing"] = (window, reader) =>
+        {
+            reader.GoTo("shop");
+            reader.Play("checkout");
+            EditModeTests.Settle(window);
+            reader.Play("checkout", 1);
+        },
         ["a shape being edited"] = (_, reader) =>
         {
             reader.SetEditing(true);
@@ -45,6 +56,13 @@ public class RedrawTests
             reader.OpenLine("web", "api");
         },
         ["two flows compared"] = (_, reader) => reader.OpenCompareById("checkout", "checkout-late"),
+        ["a flow playing, then compared with another"] = (window, reader) =>
+        {
+            reader.GoTo("shop");
+            reader.Play("checkout", 1);
+            EditModeTests.Settle(window);
+            reader.OpenCompareById("checkout", "checkout-late");
+        },
         ["the search"] = (_, reader) => reader.OpenSearch("or"),
         ["the shortcut list"] = (window, _) => window.KeyPress(Key.OemQuestion, RawInputModifiers.Shift, PhysicalKey.Slash, "?"),
     };
@@ -248,6 +266,46 @@ public class RedrawTests
             fields += window.GetVisualDescendants().OfType<TextBox>().Count(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && !b.IsReadOnly);
         }
         Assert.True(stops >= 100 && scrolls >= 5 && fields >= 5, $"{stops} controls to tab to, {scrolls} lists that scroll, {fields} fields");
+    }
+
+    /// <summary>
+    /// With motion on a comparison is drawn once as it opens, and each card is drawn when its step has begun: its button says what its player is doing.
+    /// Drawn before, it said Play on a player that runs, and the next redraw made it Pause.
+    /// </summary>
+    [AvaloniaFact]
+    public void The_cards_of_a_comparison_say_what_their_players_do_as_soon_as_it_opens()
+    {
+        Environment.SetEnvironmentVariable("FLOWY_REDUCE_MOTION", "0");
+        try
+        {
+            var (temp, _, reader) = Open("two flows compared");
+            using var _ = temp;
+            Assert.Equal(2, reader.CompareShown!.Panes.Count);
+            foreach (var pane in reader.CompareShown.Panes)
+            {
+                var says = pane.Card.GetVisualDescendants().OfType<Button>().Select(b => AutomationProperties.GetName(b)).Single(name => name is "Play" or "Pause");
+                Assert.Equal(pane.Playback.ShowsPause ? "Pause" : "Play", says);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FLOWY_REDUCE_MOTION", "1");
+        }
+    }
+
+    /// <summary>A scene that opened nothing passes every test above. Each has to put something on show that the reader with nothing open does not have.</summary>
+    [AvaloniaFact]
+    public void Every_scene_shows_something_of_its_own()
+    {
+        List<string> Shown(string scene)
+        {
+            var (temp, window, _) = Open(scene);
+            using var _ = temp;
+            return Seen(window);
+        }
+        var nothing = Shown("nothing open");
+        var hollow = Scenes.Select(row => row.Data).Where(scene => scene != "nothing open" && Differences(nothing, Shown(scene)) == "").ToList();
+        Assert.True(hollow.Count == 0, $"these scenes show what the reader shows with nothing open: {string.Join(", ", hollow)}");
     }
 
     [AvaloniaFact]
