@@ -98,11 +98,4 @@ public static class TestApp
 public sealed class FreshClockAttribute : BeforeAfterTestAttribute
 {
     public override void Before(MethodInfo methodUnderTest, IXunitTest test) => TestApp.Fresh();
-
-    /// <summary>A test that turned motion on, or put the animations on a clock of its own, and failed before it put them back leaves neither to the next test.</summary>
-    public override void After(MethodInfo methodUnderTest, IXunitTest test)
-    {
-        Environment.SetEnvironmentVariable("FLOWY_REDUCE_MOTION", "1");
-        Flowy.App.Canvas.Anim.TestClock = null;
-    }
 }
