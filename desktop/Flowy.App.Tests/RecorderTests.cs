@@ -36,13 +36,7 @@ public class RecorderTests
         return (temp, dir, window, reader);
     }
 
-    private static void Settle(Window window)
-    {
-        window.UpdateLayout();
-        Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
-        Dispatcher.UIThread.RunJobs();
-    }
+    private static void Settle(Window window) => EditModeTests.Settle(window);
 
     private static async Task Until(Func<bool> done)
     {

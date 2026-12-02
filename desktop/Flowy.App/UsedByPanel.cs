@@ -318,6 +318,8 @@ internal sealed class UsedByPanel : StackPanel
     /// <summary>The list of shapes to pick one from, with a field to narrow it, shown under the rows while a choice that names a shape is open.</summary>
     private void DrawChooser(UsedByPlan plan)
     {
+        // The field is made again with the list. One being typed in hands the keyboard and the caret to the new one, or a redraw for an edit elsewhere would leave Esc and the letters with nobody.
+        var typing = _chooser.Children.OfType<TextBox>().FirstOrDefault() is { IsFocused: true } old ? old.CaretIndex : (int?)null;
         _chooser.Children.Clear();
         _chooser.IsVisible = _picking is not null;
         if (_picking is null) return;
@@ -352,6 +354,11 @@ internal sealed class UsedByPanel : StackPanel
         _chooser.Children.Add(find);
         _chooser.Children.Add(new StackPanel { Name = "ChooserList", Spacing = 2 });
         DrawChooserList(plan);
+        if (typing is { } caret)
+        {
+            find.Focus();
+            find.CaretIndex = Math.Min(caret, _find.Length);
+        }
     }
 
     private string NameOf(string id) => id == Names.Root ? "Top level" : Views.NameOf(_model, id);

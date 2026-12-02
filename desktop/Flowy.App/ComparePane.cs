@@ -52,7 +52,7 @@ internal sealed class ComparePane : Border, IFlowKeys
     private readonly TextBlock _title;
     private readonly ContentControl _crumbs = new() { IsVisible = false, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
     private string _crumbsFor = ""; // the level the breadcrumb was built for
-    private DispatcherTimer? _opening; // a click on a shape that opens, waiting out the double-click window
+    private IDisposable? _opening; // a click on a shape that opens, waiting out the double-click window
 
     /// <summary>A box or a line (with the view this pane draws it in) was clicked.</summary>
     public event Action<ReaderView.Side>? Picked;
@@ -111,12 +111,11 @@ internal sealed class ComparePane : Border, IFlowKeys
                 return;
             }
             // A click on a shape that opens waits out the double-click window, so the first half of a double-click neither opens its panel nor closes it (that moves the pane under the second click).
-            _opening = new DispatcherTimer(TimeSpan.FromMilliseconds(ReaderView.DoubleClickMilliseconds), DispatcherPriority.Normal, (_, _) =>
+            _opening = Later.After(ReaderView.DoubleClickMilliseconds, () =>
             {
                 StopOpening();
                 Picked?.Invoke(new ReaderView.Side.Box(id));
             });
-            _opening.Start();
         };
         _canvas.BoxDoubleClicked += id =>
         {
@@ -205,7 +204,7 @@ internal sealed class ComparePane : Border, IFlowKeys
 
     private void StopOpening()
     {
-        _opening?.Stop();
+        _opening?.Dispose();
         _opening = null;
     }
 

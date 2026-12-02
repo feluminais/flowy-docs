@@ -46,7 +46,7 @@ public class PerformanceTests
         return (window, reader);
     }
 
-    private static void Press(Window w, Key key, PhysicalKey physical) => w.KeyPress(key, RawInputModifiers.None, physical, null);
+    private static void Press(Window w, Key key, PhysicalKey physical) => EditModeTests.Press(w, key, physical);
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 

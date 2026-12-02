@@ -153,6 +153,7 @@ needs the .NET 10 SDK. The pieces:
 ```bash
 dotnet test desktop --filter "Weight!=Heavy"                               # the fast set, for every change
 dotnet test desktop --filter "Weight=Heavy"                                # the heavy set, about once a day (CI runs all of it)
+FLOWY_TEST_SLOW=1 dotnet test desktop/Flowy.App.Tests --filter "Weight!=Heavy"  # the fast set as a slow machine runs it (below)
 dotnet test desktop                                                        # all of it
 dotnet run --project desktop/Flowy.App -- docs/demo                        # open a repo in the app
 dotnet run --project desktop/Flowy.App -- docs/demo --shot out.png         # save a picture of the window and exit (--scale 2 for twice the size, --picture for the diagram alone)
@@ -163,6 +164,23 @@ dotnet run --project desktop/Flowy.App -- docs/demo --shot out.png         # sav
 a run, at a time or load; `--run together --at 800,400` puts each source of a run with several at a load), `--tab failures --select stripe-timeout` (with Failures open, `--select` picks a failure mode when the id is one), `--compare refund,refund-not-recorded --changes` (two flows side by side with the marks on; the one that holds the tag reads second, `--compare a,b,swap` opens one canvas that flips and `--swapped` shows the other flow, `--compare run:a,b` compares two runs, `--note "text"` types a note, `--pair` asks Save as pair, `--leave` presses Close, `--edit-flow refund --remove-link` asks to remove a flow's link), `--zoom ordering --delay 200` (a frame of the
 zoom), `--lines curved`, `--theme dark`, `--size 1100x700`, `--sketch group-orders,embedded-device` (opens those sketches in tabs, and the other flags then act on the last). Check a visual change by looking at pictures next to
 `docs/images/desktop-*.png`. `FLOWY_REDUCE_MOTION=1` turns animation off.
+
+**No test may depend on how fast the machine is.** A test that passes here and fails on a busy CI runner has nearly always found a bug in the app: something
+landed between two actions (a wait ended, the reader was drawn again) and threw away what the person had done. Three things keep such bugs out of CI:
+
+- The app's waits go through `Later.After` (the wait before a click on a box opens its panel, a notice that goes by itself), never a `DispatcherTimer` of their
+  own. In the tests they run on a clock moved by hand: no wait ends unless the test says how long passes (`TestApp.Pass(300)`), and each test starts with none
+  left over. Animations have a clock of their own (`Anim.TestClock`).
+- `FLOWY_TEST_SLOW=1` runs the same tests as the slowest machine would: at every `Settle` and before every key each wait under way ends and each reader is
+  drawn again. The usual run is the other end, where nothing lands unasked. A test that passes in one and fails in the other has found state that a late timer
+  or a redraw throws away; fix the app, not the test. CI runs both.
+- `RedrawTests` holds the rule itself, for every tab of the rails and everything else that can be open: a redraw changes nothing on show, and leaves the
+  keyboard where Tab put it, a list scrolled where it was and the text being typed. `ReaderView` keeps the keyboard through its own redraws
+  (`KeyboardFocus.Keep`); a panel that draws itself again for its own reasons has to do the same, and what a person opened or typed belongs in the panel's
+  fields, not only in controls it makes again (`Paging.Fill` with `kept`, `FieldBox.Sync`). A new panel or overlay gets a scene in `RedrawTests`.
+
+A test that fails on CI and passes on a rerun is not noise. Reproduce it by forcing the late event in a test (advance the clock, call `DrawAgain`, redraw in
+the middle of a save), fix what it breaks in the app, and keep that test.
 
 **Two readers must agree.** `dotnet test desktop` compares Flowy.Core with the TypeScript on the folders in
 `desktop/fixtures/fixtures.json` (`example/`, `docs/demo` and crafted cases) and on the canvas's own functions (line paths, camera fits,

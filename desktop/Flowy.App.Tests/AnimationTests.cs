@@ -47,7 +47,7 @@ public class AnimationTests
         }
     }
 
-    private static void Press(Window w, Key key, PhysicalKey physical) => w.KeyPress(key, RawInputModifiers.None, physical, null);
+    private static void Press(Window w, Key key, PhysicalKey physical) => EditModeTests.Press(w, key, physical);
 
     private static void Finish() => Environment.SetEnvironmentVariable("FLOWY_REDUCE_MOTION", "1"); // the other tests turn motion off
 

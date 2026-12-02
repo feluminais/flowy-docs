@@ -97,7 +97,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
     private SearchBox? _search;
     private ShortcutsCard? _shortcuts;
     private Notice? _notice;
-    private DispatcherTimer? _opening; // a click on a box that opens, waiting out the double-click window
+    private IDisposable? _opening; // a click on a box that opens, waiting out the double-click window
     private string? _openingBox; // that box: a Ctrl+click in the meantime still counts it as picked
 
     public event Action<string?>? LinesPicked;
@@ -524,10 +524,10 @@ internal sealed partial class ReaderView : Grid, IDisposable
         _notice = notice;
         _overlay.Children.Add(notice);
         if (seconds > 0)
-            DispatcherTimer.RunOnce(() =>
+            Later.After(seconds * 1000, () =>
             {
                 if (_notice == notice) DismissNotice();
-            }, TimeSpan.FromSeconds(seconds));
+            });
     }
 
     /// <summary>A model with nothing in it shows a few words about what to do, not a blank canvas. A file that can't be read has its banner already.</summary>
@@ -619,7 +619,18 @@ internal sealed partial class ReaderView : Grid, IDisposable
 
     // ---- drawing -----------------------------------------------------------------------------------------------
 
+    /// <summary>Draws the reader again as it is, as a change on disk or work that ends late does. For the tests: a redraw must change nothing the reader can see.</summary>
+    internal void DrawAgain() => Refresh();
+
+    /// <summary>Draws everything as it is now. The keyboard stays on the control that had it, also when the redraw makes that control again (<see cref="KeyboardFocus.Keep"/>).</summary>
     private void Refresh()
+    {
+        var keyboard = KeyboardFocus.Keep(this);
+        Draw();
+        keyboard?.Invoke();
+    }
+
+    private void Draw()
     {
         if (_folder is not { } folder) return;
         var model = folder.Model;
@@ -913,7 +924,8 @@ internal sealed partial class ReaderView : Grid, IDisposable
     /// <summary>Drops the click on a box that was waiting out the double-click window.</summary>
     private void StopOpening()
     {
-        _opening?.Stop();
+        _opening?.Dispose();
+        _opening = null;
         _openingBox = null;
     }
 
@@ -967,12 +979,11 @@ internal sealed partial class ReaderView : Grid, IDisposable
             return;
         }
         _openingBox = id;
-        _opening = new DispatcherTimer(TimeSpan.FromMilliseconds(DoubleClickMilliseconds), DispatcherPriority.Normal, (_, _) =>
+        _opening = Later.After(DoubleClickMilliseconds, () =>
         {
             StopOpening();
             OpenObject(id);
         });
-        _opening.Start();
     }
 
     /// <summary>Shows a box's panel, and moves the view just far enough that the box isn't under it.</summary>

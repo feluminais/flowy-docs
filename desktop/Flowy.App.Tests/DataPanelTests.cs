@@ -137,6 +137,7 @@ public class DataPanelTests
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
         Dispatcher.UIThread.RunJobs();
+        TestApp.Late();
     }
 
     [AvaloniaFact]
