@@ -104,6 +104,7 @@ internal sealed class ComparePane : Border, IFlowKeys
         _canvas.BoxClicked += id =>
         {
             StopOpening();
+            if (_canvas.ClickEndsDoubleClick) return; // the double-click has zoomed in: opening the panel 250 ms later would catch the next Esc
             if (!_flow.CanOpen(id))
             {
                 Picked?.Invoke(new ReaderView.Side.Box(id));

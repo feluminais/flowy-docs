@@ -149,6 +149,44 @@ public class ViewSwapTests
     }
 
     [AvaloniaFact]
+    public void The_Explorer_waits_for_the_zoom_to_land_when_the_reader_is_drawn_again_on_its_way_in()
+    {
+        var (window, reader) = Open();
+        reader.ClickRail(PanelTab.Explorer);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        var explorer = reader.Navigator.Explorer;
+        Environment.SetEnvironmentVariable("FLOWY_REDUCE_MOTION", "0"); // the other tests turn motion off
+        var redrawn = false;
+        try
+        {
+            reader.OpenBox("ordering");
+            var clock = Stopwatch.StartNew();
+            while (clock.Elapsed < TimeSpan.FromSeconds(5) && reader.IsMoving)
+            {
+                Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+                if (reader.IsMoving && reader.View == "ordering")
+                {
+                    if (!redrawn) reader.OpenObject("ordering"); // a redraw on the way in, as a slow machine gets from work that ends late
+                    redrawn = true;
+                    Assert.Equal(["shape:root"], explorer.CanvasKeys);
+                }
+                Thread.Sleep(5);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FLOWY_REDUCE_MOTION", "1");
+        }
+        Assert.True(redrawn);
+        Assert.False(reader.IsMoving);
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["shape:ordering"], explorer.CanvasKeys);
+    }
+
+    [AvaloniaFact]
     public void Moving_between_views_lights_another_Explorer_row_and_draws_the_same_rows_once()
     {
         var (window, reader) = Open();
