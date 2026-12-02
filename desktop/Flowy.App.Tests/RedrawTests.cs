@@ -33,8 +33,14 @@ public class RedrawTests
             reader.SetEditing(true);
             reader.OpenObject("db");
         },
+        ["the details of a line"] = (_, reader) =>
+        {
+            reader.GoTo("shop"); // the level both ends of the line are drawn on
+            reader.OpenLine("web", "api");
+        },
         ["a line being edited"] = (_, reader) =>
         {
+            reader.GoTo("shop");
             reader.SetEditing(true);
             reader.OpenLine("web", "api");
         },
@@ -56,6 +62,13 @@ public class RedrawTests
             Directory.CreateDirectory(Path.GetDirectoryName(to)!);
             File.Copy(file, to);
         }
+        // A payload with a line of code longer than Details is wide, on the line from the web app to the API: code that scrolls along.
+        var model = Path.Combine(dir, "model.yaml");
+        var line = "{ from: web, to: api, label: REST }";
+        var text = File.ReadAllText(model);
+        Assert.Contains(line, text);
+        var example = "{ " + string.Join(", ", Enumerable.Range(0, 12).Select(i => $"\"field{i}\": {i}")) + " }";
+        File.WriteAllText(model, text.Replace(line, "{ from: web, to: api, label: REST, payloads: [basket] }") + $"payloads:\n  basket:\n    name: Basket\n    example:\n      language: json\n      text: '{example}'\n");
         File.WriteAllText(Path.Combine(dir, "flows", "checkout-late.yaml"), File.ReadAllText(Path.Combine(dir, "flows", "checkout.yaml")).Replace("Customer checks out", "Customer checks out late"));
         var reader = new ReaderView();
         var window = new Window { Width = 1280, Height = height, Content = reader };
@@ -105,6 +118,9 @@ public class RedrawTests
     private static List<Control> Stops(Window window) =>
         [.. window.GetVisualDescendants().OfType<Control>().Where(c =>
             c is Button or TextBox or ListBoxItem or Slider or ComboBox && c.Focusable && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)];
+
+    /// <summary>A list, a panel or a box of code with more than it can show, down or along.</summary>
+    private static bool Scrolls(ScrollViewer s) => s.IsEffectivelyVisible && (s.Extent.Height > s.Viewport.Height + 8 || s.Extent.Width > s.Viewport.Width + 8);
 
     private static string Differences(List<string> before, List<string> after)
     {
@@ -160,24 +176,25 @@ public class RedrawTests
     {
         var (temp, window, reader) = Open(scene, height: 420); // a short window, so the panels have more than they can show
         using var _ = temp;
-        static List<ScrollViewer> Scrolls(Window window) =>
-            [.. window.GetVisualDescendants().OfType<ScrollViewer>().Where(s => s.IsEffectivelyVisible && s.Extent.Height > s.Viewport.Height + 8)];
+        static List<ScrollViewer> All(Window window) => [.. window.GetVisualDescendants().OfType<ScrollViewer>().Where(Scrolls)];
+        static Vector Rounded(Vector v) => new(Math.Round(v.X), Math.Round(v.Y));
         var moved = new List<string>();
-        var count = Scrolls(window).Count;
+        var count = All(window).Count;
         for (var i = 0; i < count; i++)
         {
-            var scrolls = Scrolls(window);
+            var scrolls = All(window);
             if (i >= scrolls.Count) break;
             var scroll = scrolls[i];
-            scroll.Offset = new Vector(0, Math.Min(37, scroll.Extent.Height - scroll.Viewport.Height));
+            var room = scroll.Extent - scroll.Viewport;
+            scroll.Offset = new Vector(Math.Clamp(room.Width, 0, 37), Math.Clamp(room.Height, 0, 37));
             EditModeTests.Settle(window);
             if (!scroll.IsAttachedToVisualTree()) continue;
-            var (was, offset) = (Describe(scroll, window), Math.Round(scroll.Offset.Y));
-            if (offset == 0) continue;
+            var (was, offset) = (Describe(scroll, window), Rounded(scroll.Offset));
+            if (offset == default) continue;
             Redraw(window, reader);
-            var now = Scrolls(window).FirstOrDefault(s => Describe(s, window) == was);
+            var now = All(window).FirstOrDefault(s => Describe(s, window) == was);
             if (now is null) moved.Add($"{was}: gone");
-            else if (Math.Round(now.Offset.Y) != offset) moved.Add($"{was}: scrolled {offset} before, {Math.Round(now.Offset.Y)} after");
+            else if (Rounded(now.Offset) != offset) moved.Add($"{was}: scrolled {offset} before, {Rounded(now.Offset)} after");
         }
         Assert.True(moved.Count == 0, $"{scene}: {moved.Count} of {count} lists moved:\n  {string.Join("\n  ", moved)}");
     }
@@ -227,7 +244,7 @@ public class RedrawTests
             var (temp, window, _) = Open(scene, height: 420);
             using var _ = temp;
             stops += Stops(window).Count;
-            scrolls += window.GetVisualDescendants().OfType<ScrollViewer>().Count(s => s.IsEffectivelyVisible && s.Extent.Height > s.Viewport.Height + 8);
+            scrolls += window.GetVisualDescendants().OfType<ScrollViewer>().Count(Scrolls);
             fields += window.GetVisualDescendants().OfType<TextBox>().Count(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && !b.IsReadOnly);
         }
         Assert.True(stops >= 100 && scrolls >= 5 && fields >= 5, $"{stops} controls to tab to, {scrolls} lists that scroll, {fields} fields");

@@ -92,6 +92,24 @@ public class CodeBarTests
     }
 
     [AvaloniaFact]
+    public void Code_scrolled_along_stays_there_when_the_reader_is_drawn_again()
+    {
+        var (temp, window, reader) = Open(Long);
+        using var _ = temp;
+        var (bar, code) = (Bar(reader), Code(reader));
+        var end = bar.TranslatePoint(new Point(bar.Bounds.Width - 2, CodeBar.Tall / 2), window)!.Value;
+        window.MouseDown(end, MouseButton.Left);
+        window.MouseUp(end, MouseButton.Left);
+        var along = code.Offset.X;
+        Assert.True(along > 0);
+        reader.DrawAgain(); // work that ends late (the look for the repo's origin) draws the reader again
+        EditModeTests.Settle(window);
+        Assert.Equal(along, Code(reader).Offset.X, 1);
+        Assert.Equal(Bar(reader).Room, Code(reader).Offset.X, 1); // and the handle is where the code is
+        Assert.Same(bar, Bar(reader)); // the same bar: one made again would drop a drag under way
+    }
+
+    [AvaloniaFact]
     public void Code_that_fits_has_no_bar()
     {
         var (temp, _, reader) = Open("{ \"id\": 1 }");
