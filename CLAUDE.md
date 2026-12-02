@@ -27,6 +27,17 @@ before you say you're done. Run the heavy set (`--filter "Weight=Heavy"`) or the
 start one while another `Flowy.App.Tests` process is running (check with `Get-Process Flowy.App.Tests`). Give a new class the trait
 if it loads the big demo, plays animations or drives whole panels.
 
+## A red CI run is a bug
+
+A test that fails on CI and passes on a rerun has nearly always found a bug in the app, not noise: something landed between two actions (a wait ended, the
+reader was drawn again) and threw away what the person had done. When CI on main is red, find the cause before other work. Never rerun and move on, and never
+call a failure a flake before you have reproduced it. `docs/maintaining.md` ("No test may depend on how fast the machine is") says how: force the late event in
+a test, fix what it breaks in the app, keep the test.
+
+- A new wait goes through `Later.After`, never a `DispatcherTimer` of its own; a test moves the clock with `TestApp.Pass`.
+- After a change to a panel, a timer or a redraw, also run the slow-machine set: `FLOWY_TEST_SLOW=1 dotnet test desktop/Flowy.App.Tests --filter "Weight!=Heavy"`.
+- A new panel or overlay gets a scene in `RedrawTests`.
+
 ## Windows must not pop up over the screen
 
 Sessions often run while the machine is in use for something else. Never open a window in the foreground.
