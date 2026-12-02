@@ -74,6 +74,7 @@ internal sealed class FailuresPanel : StackPanel
     private List<(string Id, string Name)> _pickerRows = []; // the analyses its rows were made for
     private FailuresShown? _last;
     private string? _shownMode; // the mode the last build showed a card for, so a new pick brings its card into view
+    private readonly Dictionary<string, int> _rowsShown = []; // how many rows of each list the reader has opened, by its title, kept while the same list is drawn again
 
     public FailuresPanel()
     {
@@ -109,6 +110,7 @@ internal sealed class FailuresPanel : StackPanel
     public void Show(FailuresShown s)
     {
         ClearForBuild(s);
+        if (_last is not { } was || (was.AnalysisId, was.View, was.Band, was.Left, was.Part) != (s.AnalysisId, s.View, s.Band, s.Left, s.Part)) _rowsShown.Clear();
         _last = s;
         var model = s.Model;
         if (s.Edit is null) _adding = null;
@@ -399,6 +401,9 @@ internal sealed class FailuresPanel : StackPanel
         return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Left, Children = { Chrome.Chip(name), clear } };
     }
 
+    /// <summary>How many rows of the list titled <paramref name="title"/> to draw to begin with: as many as the reader opened before it was drawn again.</summary>
+    private int Kept(string title) => _rowsShown.GetValueOrDefault(title);
+
     private Control NotAnalysed(Model model, IReadOnlyList<string> left, bool editing)
     {
         var rows = new StackPanel { Spacing = 2 };
@@ -421,7 +426,7 @@ internal sealed class FailuresPanel : StackPanel
             var line = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], Children = { row, add } };
             Grid.SetColumn(add, 1);
             return line;
-        });
+        }, kept: Kept("Not analysed"), remember: n => _rowsShown["Not analysed"] = n);
         return new StackPanel { Children = { Chrome.Section(Icons.Info, "Not analysed", left.Count), rows } };
     }
 
@@ -457,7 +462,7 @@ internal sealed class FailuresPanel : StackPanel
                 Used?.Invoke();
             };
             return row;
-        });
+        }, kept: Kept(title), remember: n => _rowsShown[title] = n);
         var head = new TextBlock { Text = "Risk", Classes = { "failhead" }, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 8, 0) };
         AutomationProperties.SetAccessibilityView(head, AccessibilityView.Raw); // each row's name already says its risk
         return new StackPanel { Children = { Chrome.Section(Icons.Info, title, group.Count), head, rows } };
