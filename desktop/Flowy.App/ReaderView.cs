@@ -651,7 +651,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
         RefreshPlayer(model, view, flow, index, shown);
         UpdateMotion(model, view, flow, index, shown);
         RefreshCompare(folder);
-        if (_levelMotion.Landing) _navigatorLate = true; // the side panel follows when the move lands: building it here would stop the zoom halfway
+        if (_levelMotion.Landing || _levelMotion.Moving) _navigatorLate = true; // the side panel follows when the move lands: building it on the way would stop the zoom halfway
         else
         {
             _navigatorLate = false;
