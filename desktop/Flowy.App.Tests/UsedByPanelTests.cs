@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Threading;
 using Flowy.App.Canvas;
 using Flowy.Core;
 using Xunit;
@@ -98,6 +99,34 @@ public class UsedByPanelTests
         reader.NoticeNow!.PressAction();
         await Until(() => reader.Folder!.Model.GetObject("db") is not null);
         Assert.Equal(before, Files(dir)); // one undo, byte for byte
+    }
+
+    [AvaloniaFact]
+    public async Task The_field_of_the_list_of_shapes_keeps_the_keyboard_when_the_panel_is_drawn_again()
+    {
+        var (temp, _, window, reader) = OpenDelete();
+        using var _ = temp;
+        reader.OpenObject("db");
+        await reader.DeleteSelectedAsync();
+        var used = reader.UsedByNow!;
+        used.Focus();
+        Press(window, Key.Down, PhysicalKey.ArrowDown);
+        Press(window, Key.Down, PhysicalKey.ArrowDown);
+        Press(window, Key.R, PhysicalKey.R);
+        Dispatcher.UIThread.RunJobs(); // the field of the list takes the keyboard
+        var field = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+        field.Text = "ord";
+        field.CaretIndex = 2;
+        Dispatcher.UIThread.RunJobs(); // the panel hears of the text
+        reader.DrawAgain(); // an edit elsewhere: the list is built again
+        Dispatcher.UIThread.RunJobs();
+        var again = Assert.IsType<TextBox>(window.FocusManager!.GetFocusedElement());
+        Assert.Equal("ord", again.Text);
+        Assert.Equal(2, again.CaretIndex);
+        Press(window, Key.Escape, PhysicalKey.Escape); // empties the field
+        Press(window, Key.Escape, PhysicalKey.Escape); // closes the list
+        Assert.False(used.Choosing);
+        Assert.Same(used, reader.UsedByNow);
     }
 
     [AvaloniaFact]

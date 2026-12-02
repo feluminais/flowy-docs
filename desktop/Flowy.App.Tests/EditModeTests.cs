@@ -39,7 +39,12 @@ public class EditModeTests
 
     internal static string Model(string dir) => File.ReadAllText(Path.Combine(dir, "model.yaml"));
 
-    internal static void Press(Window w, Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None) => w.KeyPress(key, modifiers, physical, null);
+    /// <summary>A key pressed. In the slow run (<see cref="TestApp.Slow"/>) what was under way lands first, as it does before a reader on a slow machine gets to the key.</summary>
+    internal static void Press(Window w, Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None)
+    {
+        TestApp.Late();
+        w.KeyPress(key, modifiers, physical, null);
+    }
 
     /// <summary>Lays the window out and lets the compositor draw it, which hit testing needs before a pointer can find a box.</summary>
     internal static void Settle(Window window)
@@ -48,6 +53,7 @@ public class EditModeTests
         Dispatcher.UIThread.RunJobs();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick(3);
         Dispatcher.UIThread.RunJobs();
+        TestApp.Late();
     }
 
     internal static async Task Until(Func<bool> done)

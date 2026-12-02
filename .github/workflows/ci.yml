@@ -118,6 +118,13 @@ jobs:
       - run: dotnet restore desktop --locked-mode # the NuGet packages, transitive ones too, are the ones packages.lock.json names
       # A JUnit file per test project (desktop/test-results/Flowy.Tests.xml and Flowy.App.Tests.xml) for Codecov; the path is from each project's folder.
       - run: dotnet test desktop --no-restore --collect:"XPlat Code Coverage" --results-directory desktop/coverage --logger "junit;LogFilePath=../test-results/{assembly}.xml"
+      # The fast set again as the slowest machine would run it: at every pause of a test each wait under way ends and each reader is drawn again (docs/maintaining.md).
+      # The run above is the other end, where nothing lands that a test did not ask for. Neither depends on how fast this runner is, so one system is enough.
+      - name: Slow-machine run
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          FLOWY_TEST_SLOW: '1'
+        run: dotnet test desktop/Flowy.App.Tests --no-build --filter "Weight!=Heavy"
       - name: Coverage
         if: always() && matrix.os == 'ubuntu-latest'
         shell: bash

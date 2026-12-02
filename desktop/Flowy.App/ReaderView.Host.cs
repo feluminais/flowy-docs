@@ -82,7 +82,7 @@ internal sealed partial class ReaderView
 
         public bool HasBanner => r._banner.IsVisible;
 
-        public string? WaitingBox => r._opening is { IsEnabled: true } ? r._openingBox : null;
+        public string? WaitingBox => r._opening is not null ? r._openingBox : null;
 
         public void DismissNotice() => r.DismissNotice();
 

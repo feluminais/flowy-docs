@@ -61,7 +61,7 @@ public class SourcesTests
     private static (Window Window, ReaderView Reader, TempFolder Folder) Added() =>
         Open(("orders", Orders), ("pings", Pings), ("together", "name: Orders and pings, added\nadds: [orders, pings]\n"));
 
-    private static void Press(Window w, Key key, PhysicalKey physical) => w.KeyPress(key, RawInputModifiers.None, physical, null);
+    private static void Press(Window w, Key key, PhysicalKey physical) => EditModeTests.Press(w, key, physical);
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 

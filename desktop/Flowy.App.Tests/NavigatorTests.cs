@@ -30,7 +30,7 @@ public class NavigatorTests
         return (window, reader);
     }
 
-    private static void Press(Window w, Key key, PhysicalKey physical) => w.KeyPress(key, RawInputModifiers.None, physical, null);
+    private static void Press(Window w, Key key, PhysicalKey physical) => EditModeTests.Press(w, key, physical);
 
     [AvaloniaFact]
     public void The_rails_are_always_there_the_navigators_on_the_left_says_how_much_there_is_and_Details_is_on_the_right()

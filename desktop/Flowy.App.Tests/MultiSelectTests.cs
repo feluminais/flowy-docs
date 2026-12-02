@@ -85,14 +85,14 @@ public class MultiSelectTests
     }
 
     [AvaloniaFact]
-    public async Task Two_Ctrl_clicks_on_a_box_that_opens_pick_and_unpick_it_and_do_not_zoom_in()
+    public void Two_Ctrl_clicks_on_a_box_that_opens_pick_and_unpick_it_and_do_not_zoom_in()
     {
         var (temp, _, window, reader) = OpenView("root");
         using var _ = temp;
         Click(window, Where(window, reader.Canvas, "shop", 60, 25), RawInputModifiers.Control);
         Assert.Equal(["shop"], reader.PickedNow);
         Click(window, Where(window, reader.Canvas, "shop", 60, 25), RawInputModifiers.Control); // where the box is now: a panel opening fits the view beside it
-        await Task.Delay(300);
+        TestApp.Pass(300); // past the double-click window: nothing was waiting to open
         Assert.Empty(reader.PickedNow);
         Assert.Equal("root", reader.View);
     }
