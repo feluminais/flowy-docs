@@ -250,4 +250,25 @@ public class CodePanelTests
         Assert.Contains("snippet 2 has no text", reader.NoticeText);
         Assert.Equal("", editor.CodeOf(1).Text);
     }
+
+    [AvaloniaFact]
+    public async Task A_refused_text_stays_when_the_panel_is_drawn_again_and_goes_when_the_snippet_changes()
+    {
+        var (temp, dir, window, reader) = Open(Source);
+        using var _ = temp;
+        reader.SetEditing(true);
+        reader.OpenObject("shop");
+        Settle(window);
+        var editor = reader.Panel.CurrentObjectEditor!.SnippetsBox;
+        editor.CodeOf(1).Text = "";
+        await editor.CodeOf(1).Commit();
+        File.WriteAllText(Path.Combine(dir, "model.yaml"), Model(dir).Replace("name: Odd", "name: Odder")); // an edit elsewhere: the panel is drawn again
+        reader.Reload(FolderLoader.Load(dir));
+        Settle(window);
+        Assert.Equal("", reader.Panel.CurrentObjectEditor!.SnippetsBox.CodeOf(1).Text);
+        File.WriteAllText(Path.Combine(dir, "model.yaml"), Model(dir).Replace("SELECT 1", "SELECT 2")); // the snippet itself changed: the new text wins
+        reader.Reload(FolderLoader.Load(dir));
+        Settle(window);
+        Assert.Equal("SELECT 2", reader.Panel.CurrentObjectEditor!.SnippetsBox.CodeOf(1).Text);
+    }
 }

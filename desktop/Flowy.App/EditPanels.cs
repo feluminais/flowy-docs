@@ -28,6 +28,7 @@ internal sealed class FieldBox : StackPanel
     private readonly Func<string, Task<bool>> _save;
     private readonly bool _keepOnRefusal;
     private string _saved;
+    private bool _refused; // the box holds text whose save was refused, kept for the reader to fix
 
     /// <param name="placeholder">What an empty box shows.</param>
     /// <param name="keepOnRefusal">A refused save leaves what was typed in the box, so a slip in a long text is fixed where it is. Every other field shows the saved text again.</param>
@@ -68,6 +69,7 @@ internal sealed class FieldBox : StackPanel
             {
                 e.Handled = true; // the first Esc takes back what was typed; the next one is the reader's, and leaves the field
                 Text = _saved;
+                _refused = false;
             }
             else if (e.Key == Key.Enter && !multiline)
             {
@@ -95,15 +97,26 @@ internal sealed class FieldBox : StackPanel
     {
         var text = Plain(Text);
         if (text == _saved) return;
-        if (await _save(text)) _saved = text;
-        else if (!_keepOnRefusal) Text = _saved;
+        if (await _save(text))
+        {
+            _saved = text;
+            _refused = false;
+        }
+        else if (_keepOnRefusal) _refused = true;
+        else Text = _saved;
     }
 
-    /// <summary>The model now says <paramref name="value"/>. A box with the focus keeps what is being typed.</summary>
+    /// <summary>
+    /// The model now says <paramref name="value"/>. A box with the focus keeps what is being typed, and so does one that holds a refused text while the model still says
+    /// what it said: the panel drawn again for an edit elsewhere must not take back the reader's slip before they fix it.
+    /// </summary>
     public void Sync(string value)
     {
+        var same = value == _saved;
         _saved = value;
-        if (!_box.IsFocused) _box.Text = value;
+        if (_box.IsFocused || (_refused && same)) return;
+        _refused = false;
+        _box.Text = value;
     }
 }
 
