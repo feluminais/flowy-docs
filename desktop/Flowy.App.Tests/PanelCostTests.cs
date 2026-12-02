@@ -94,6 +94,26 @@ public class PanelCostTests
     }
 
     [AvaloniaFact]
+    public void A_panel_drawn_again_keeps_the_rows_the_reader_opened()
+    {
+        var (temp, dir, window, reader) = Open(Shapes(250), "name: Ordering\nscope: root\nmodes:\n  one:\n    mode: It breaks\n    on: app-0\n    severity: 5\n    occurrence: 3\n    detection: 4\n");
+        using var _ = temp;
+        window.KeyPress(Key.M, RawInputModifiers.None, PhysicalKey.M, null);
+        Settle();
+        var panel = reader.FailuresPanelNow;
+        panel.Buttons.First(b => (AutomationProperties.GetName(b) ?? "").StartsWith("Not analysed")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle();
+        panel.Buttons.First(b => (AutomationProperties.GetName(b) ?? "").StartsWith("Show ")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Settle();
+        int Rows() => reader.FailuresPanelNow.Buttons.Count(b => b.Classes.Contains("failrow"));
+        Assert.Equal(200, Rows());
+        File.AppendAllText(Path.Combine(dir, "model.yaml"), "  app-new:\n    type: app\n    in: shop\n    name: New\n"); // an edit elsewhere: the panel is drawn again
+        reader.Reload(FolderLoader.Load(dir));
+        Settle();
+        Assert.Equal(200, Rows());
+    }
+
+    [AvaloniaFact]
     public void A_table_far_past_the_limits_is_cut_and_says_how_much()
     {
         var table = new StringBuilder("  big-db:\n    type: store\n    in: shop\n    name: Big DB\n    data:\n      - name: events\n        columns: [id, kind]\n        rows:\n");
