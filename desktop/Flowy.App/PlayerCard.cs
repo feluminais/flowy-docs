@@ -473,20 +473,26 @@ internal sealed class PlayerCard : Border
         return framed;
     }
 
-    /// <summary>The button on the card that has the keyboard, by its name (Play and Pause are one button that changes), or null when it is elsewhere.</summary>
-    private string? KeyboardOnButton()
+    /// <summary>
+    /// The button on the card that has the keyboard, by its name (Play and Pause are one button that changes), and whether Tab or an arrow brought it there; null when
+    /// the keyboard is elsewhere.
+    /// </summary>
+    private (string? Name, bool Tabbed)? KeyboardOnButton()
     {
         if (!IsVisible || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is not Button button || !this.IsVisualAncestorOf(button)) return null;
         var name = AutomationProperties.GetName(button);
-        return name is "Pause" ? "Play" : name;
+        return (name is "Pause" ? "Play" : name, button.Classes.Contains(":focus-visible"));
     }
 
-    /// <summary>The card was built again, so the button that had the keyboard is gone: the same one on the new card gets it, or the first that can be used. Silent, as code focus is.</summary>
-    private void RestoreKeyboard(string name)
+    /// <summary>
+    /// The card was built again, so the button that had the keyboard is gone: the same one on the new card gets it, or the first that can be used. It gets it the way the
+    /// old one had it: a button Tab came to keeps its focus ring and Space, and one that was clicked stays silent, as code focus is.
+    /// </summary>
+    private void RestoreKeyboard((string? Name, bool Tabbed) had)
     {
         var buttons = this.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyEnabled && b.IsEffectivelyVisible).ToList();
-        var same = buttons.FirstOrDefault(b => AutomationProperties.GetName(b) is var n && (n == name || (name == "Play" && n == "Pause")));
-        (same ?? buttons.FirstOrDefault())?.Focus();
+        var same = buttons.FirstOrDefault(b => AutomationProperties.GetName(b) is var n && (n == had.Name || (had.Name == "Play" && n == "Pause")));
+        (same ?? buttons.FirstOrDefault())?.Focus(had.Tabbed ? NavigationMethod.Tab : NavigationMethod.Unspecified);
     }
 
     /// <summary>
@@ -684,7 +690,7 @@ internal sealed class PlayerCard : Border
     }
 
     /// <summary>The line of controls under the step (Back, Play, Next, the bar, Autoplay, the speed, Stop), and the strip put together.</summary>
-    private void Buttons(PlayerView v, StackPanel top, StackPanel column, string? keyboard)
+    private void Buttons(PlayerView v, StackPanel top, StackPanel column, (string? Name, bool Tabbed)? keyboard)
     {
         var narrow = Bounds.Width > 0 && Bounds.Width < Narrow;
         var stop = Tool(Icons.Close, narrow ? null : "Stop", () => Stop?.Invoke(), !_inPane, name: "Stop");
@@ -763,7 +769,7 @@ internal sealed class PlayerCard : Border
         Child = above is null ? body : new StackPanel { Spacing = 10, Children = { above, body } };
         IsVisible = true;
         FollowFill();
-        if (keyboard is not null) Dispatcher.UIThread.Post(() => RestoreKeyboard(keyboard));
+        if (keyboard is { } had) Dispatcher.UIThread.Post(() => RestoreKeyboard(had));
     }
 
     /// <summary>Keeps the cell of the stop on show filled as far as the clock has got through its motion, on the clock's frames.</summary>
