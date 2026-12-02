@@ -27,6 +27,7 @@ internal sealed class SidePanel : Border
     private Recorder? _recorder;
     private UsedByPanel? _usedBy;
     private (Model Model, string Id, IReadOnlyList<Problem> Problems, string? CodeBase, string Root, string? App, StateMark? State, Avalonia.Styling.ThemeVariant Theme)? _objectFor; // what the box on show was drawn from
+    private (Model Model, string View, IReadOnlyList<Problem> Problems, Avalonia.Styling.ThemeVariant Theme)? _lineFor; // what the line on show was drawn from
 
     // What a test can look at.
 
@@ -446,6 +447,10 @@ internal sealed class SidePanel : Border
             Clear();
             return;
         }
+        // The same line on the same model is left as it is, like a box (see ShowObject): made again, its code would scroll back to the start
+        // and a drag of the bar under it would be dropped.
+        var key = $"line:{from}>{to}|{strand}";
+        if (_shown == key && _lineFor is { } was && ReferenceEquals(was.Model, model) && was.View == view && ReferenceEquals(was.Problems, problems) && was.Theme == ActualThemeVariant) return;
         var ways = Ways(model, from, to, lines);
         // Where a project draws a line for each connection, each connection is a line of its own: the id of the one each card is, to light it on the canvas and to show which one was picked.
         var drawn = StrandsOf(model, view);
@@ -475,7 +480,8 @@ internal sealed class SidePanel : Border
             column.Children.Add(Chrome.Section(Icons.Code, "Payloads", carries.Count));
             column.Children.Add(rows);
         }
-        Show(column, $"line:{from}>{to}|{strand}");
+        Show(column, key);
+        _lineFor = (model, view, problems, ActualThemeVariant);
     }
 
     /// <summary>
