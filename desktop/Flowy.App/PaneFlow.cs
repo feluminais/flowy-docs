@@ -159,13 +159,14 @@ internal sealed class PaneFlow
             _fitted = true;
             _canvas.Fit(0, true, 0, 0, refit: false); // once, when the pane first has a size; after that the reader's zoom stays through a resize
         }
+        // The motion of the step on show starts once for each step and replay: a hover, a theme or a change on disk redraws without starting it again.
+        // The step begins before its card is drawn: the card's button says what the player does on this step, not on the one before.
+        var plans = shown is not null ? FlowStage.PartsAt(model, view, flow, stops, index, shown, _lineStyle) : FlowStage.NoPlans;
+        var began = _playback.Begin(_flowId, index, out var key);
         var (card, marks) = FlowStage.CardAt(model, flow, _flowId, stops, index, shown, _playback.ShowsPause, null, _canvas.StatesShown.Values.ToList(), Changes?.Steps, _canvas.ChannelKindsShown, _playback.Auto);
         _player.Show(card, FlowStage.EveryCard(model, view, flow, _flowId, stops, shown, null, Changes?.Steps));
         _canvas.SetMarks(marks);
-
-        // The motion of the step on show starts once for each step and replay: a hover, a theme or a change on disk redraws without starting it again.
-        var plans = shown is not null ? FlowStage.PartsAt(model, view, flow, stops, index, shown, _lineStyle) : FlowStage.NoPlans;
-        if (!_playback.Begin(_flowId, index, out var key))
+        if (!began)
         {
             _canvas.PartStop(_flowId, index, plans); // the same plan again does nothing; a change on disk can change the lines the step rides
             return;
