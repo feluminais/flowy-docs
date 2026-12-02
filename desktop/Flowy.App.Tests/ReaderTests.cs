@@ -23,8 +23,11 @@ public class ReaderTests
         return (window, reader);
     }
 
-    private static void Press(Window w, Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None, string? symbol = null) =>
+    private static void Press(Window w, Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None, string? symbol = null)
+    {
+        TestApp.Late();
         w.KeyPress(key, modifiers, physical, symbol);
+    }
 
     private static void Esc(Window w) => Press(w, Key.Escape, PhysicalKey.Escape);
 

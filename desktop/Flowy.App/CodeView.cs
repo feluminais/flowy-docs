@@ -80,14 +80,11 @@ internal static class CodeView
             }
             if (copied) button.Content = Icons.Make(Icons.Check, "rowicon", 14);
             ToolTip.SetTip(button, copied ? "Copied" : "Couldn't copy");
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
-            timer.Tick += (_, _) =>
+            Later.After(1500, () =>
             {
-                timer.Stop();
                 button.Content = Icons.Make(Icons.Copy, "rowicon", 14);
                 ToolTip.SetTip(button, "Copy");
-            };
-            timer.Start();
+            });
         };
         return button;
     }

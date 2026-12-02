@@ -200,12 +200,7 @@ public class CompareTests
         Click(window, at);
         EditModeTests.Settle(window);
         Assert.Equal("order-api", right.Level);
-        var until = DateTime.UtcNow.AddMilliseconds(ReaderView.DoubleClickMilliseconds * 2); // a slow machine gets here after the window is over
-        while (DateTime.UtcNow < until)
-        {
-            Thread.Sleep(20);
-            Dispatcher.UIThread.RunJobs();
-        }
+        TestApp.Pass(ReaderView.DoubleClickMilliseconds * 2); // a slow machine gets here after the window is over
         Press(window, Key.Escape, PhysicalKey.Escape);
         EditModeTests.Settle(window);
         Assert.False(reader.HasPanel);
