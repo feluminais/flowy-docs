@@ -252,6 +252,21 @@ public class CodePanelTests
     }
 
     [AvaloniaFact]
+    public async Task A_text_that_is_refused_stays_when_the_panel_is_drawn_again_while_it_is_being_saved()
+    {
+        FieldBox? field = null;
+        field = new FieldBox("Code", "SELECT 1", true, async _ =>
+        {
+            await Task.Yield();
+            field!.Sync("SELECT 1"); // the panel is drawn again before the refusal comes back
+            return false;
+        }, keepOnRefusal: true);
+        field.Text = "";
+        await field.Commit();
+        Assert.Equal("", field.Text);
+    }
+
+    [AvaloniaFact]
     public async Task A_refused_text_stays_when_the_panel_is_drawn_again_and_goes_when_the_snippet_changes()
     {
         var (temp, dir, window, reader) = Open(Source);
