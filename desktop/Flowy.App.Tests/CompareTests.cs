@@ -188,6 +188,32 @@ public class CompareTests
     }
 
     [AvaloniaFact]
+    public void A_double_click_that_zooms_a_pane_opens_no_panel_once_the_double_click_window_is_over()
+    {
+        var (temp, window, reader) = Open(width: 1800);
+        using var _ = temp;
+        reader.OpenCompareById("refund", "refund-not-recorded");
+        EditModeTests.Settle(window);
+        var right = reader.CompareShown!.Panes[1];
+        var at = EditModeTests.Where(window, right.Canvas, "order-api", 20, 10);
+        Click(window, at);
+        Click(window, at);
+        EditModeTests.Settle(window);
+        Assert.Equal("order-api", right.Level);
+        var until = DateTime.UtcNow.AddMilliseconds(ReaderView.DoubleClickMilliseconds * 2); // a slow machine gets here after the window is over
+        while (DateTime.UtcNow < until)
+        {
+            Thread.Sleep(20);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Press(window, Key.Escape, PhysicalKey.Escape);
+        EditModeTests.Settle(window);
+        Assert.False(reader.HasPanel);
+        Press(window, Key.Escape, PhysicalKey.Escape);
+        Assert.Null(reader.CompareShown);
+    }
+
+    [AvaloniaFact]
     public void A_line_clicked_in_a_pane_carries_the_view_that_pane_draws()
     {
         var (temp, window, reader) = Open();

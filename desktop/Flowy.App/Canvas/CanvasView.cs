@@ -626,6 +626,7 @@ internal sealed class CanvasView : Border
     private BoxControl AddBox(SceneBox box)
     {
         var control = new BoxControl(box) { Time = Clock };
+        control.AddHandler(PointerPressedEvent, (_, e) => _pressClicks = e.ClickCount, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         control.PointerReleased += (_, e) => OnBoxReleased(box.Id, e);
         control.DoubleTapped += (_, e) =>
         {
@@ -966,6 +967,14 @@ internal sealed class CanvasView : Border
 
     /// <summary>Whether a click with these keys held adds to the boxes picked instead of replacing them.</summary>
     private static bool AddsToPick(KeyModifiers keys) => (keys & (KeyModifiers.Control | KeyModifiers.Meta | KeyModifiers.Shift)) != 0;
+
+    private int _pressClicks = 1; // the click count of the last press on a box
+
+    /// <summary>
+    /// The click on a box being handled is the second half of a double-click (an even click count, as Avalonia raises DoubleTapped on), which has already gone to
+    /// <see cref="BoxDoubleClicked"/>. A flow being recorded takes it as a second click; a canvas that zooms on a double-click leaves it alone.
+    /// </summary>
+    internal bool ClickEndsDoubleClick => _pressClicks % 2 == 0;
 
     private void OnBoxReleased(string id, PointerReleasedEventArgs e)
     {
