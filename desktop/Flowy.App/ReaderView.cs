@@ -659,8 +659,8 @@ internal sealed partial class ReaderView : Grid, IDisposable
         if (PerfOpen) ShowPerfPanel(model, view); // before ApplyLoad, which moves the panel to the load
         ApplyLoad();
         _failures.Apply();
+        UpdateMotion(model, view, flow, index, shown); // the step begins before its card is drawn: the card's button says what the player does on this step, not on the one before
         RefreshPlayer(model, view, flow, index, shown);
-        UpdateMotion(model, view, flow, index, shown);
         RefreshCompare(folder);
         if (_levelMotion.Landing || _levelMotion.Moving) _navigatorLate = true; // the side panel follows when the move lands: building it on the way would stop the zoom halfway
         else
