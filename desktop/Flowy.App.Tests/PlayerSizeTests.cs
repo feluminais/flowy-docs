@@ -279,6 +279,24 @@ public class PlayerSizeTests
     }
 
     [AvaloniaFact]
+    public void A_button_Tab_came_to_keeps_Space_when_the_card_is_built_again()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        reader.Play("checkout", 0);
+        Settle(window);
+        Assert.True(Named(reader.Card, "Next")!.Focus(NavigationMethod.Tab));
+        window.Width = 1000; // the card measures its stops again at the new width and builds its buttons again
+        Settle(window);
+        var next = Named(reader.Card, "Next")!;
+        Assert.True(next.IsFocused);
+        Assert.Contains(":focus-visible", next.Classes);
+        window.PressSpace();
+        Settle(window);
+        Assert.Equal(1, reader.PlayingStep);
+    }
+
+    [AvaloniaFact]
     public void Space_held_down_pauses_once()
     {
         var (temp, window, reader) = Open();
