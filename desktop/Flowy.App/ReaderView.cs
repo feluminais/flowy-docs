@@ -714,7 +714,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
     private void RefreshBar(Model model, string view)
     {
         _bar.ShowCrumbs(model, view);
-        _bar.ShowLines(Editing ? model.LineStyle : _ownLines ?? model.LineStyle, Editing ? "How lines look for everyone (saved in model.yaml)" : "How lines look on this screen");
+        _bar.ShowLines(Editing ? model.LineStyle : _ownLines ?? model.LineStyle, Editing ? "For everyone (saved in model.yaml)" : "This screen only");
         _bar.ShowProblems(_folder!.Problems);
     }
 

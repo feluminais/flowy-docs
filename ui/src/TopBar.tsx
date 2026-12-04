@@ -80,7 +80,7 @@ export function TopBar({ model, sketch, view, editing, live, readOnly, problems,
       {/* first of the right-hand group: its count changes its width, and what sits to its left only ever moves for words, never for an icon */}
       <Problems problems={problems} onPick={onProblem} />
       <Dropdown label="Line style" value={lines} options={LINE_STYLES.map(s => [s, `Lines: ${LINE_NAMES[s]}`])} onChange={onLines}
-        title={editing ? 'How lines look for everyone (saved in model.yaml)' : 'How lines look on this screen'} />
+        title={editing ? 'For everyone (saved in model.yaml)' : 'This screen only'} />
       {/* mousedown would blur the open field, closing it, and the click would open it again */}
       <button {...{ [SEARCH_TOGGLE]: '' }} title="Find a shape (Ctrl+K or /)" aria-pressed={searching} onMouseDown={e => searching && e.preventDefault()} onClick={() => onSearching(!searching)}><SearchIcon size={16} />Search</button>
       <button title="Copy this view, or the flow playing, as a Mermaid diagram" onClick={onMermaid}><Copy size={16} />Mermaid</button>
