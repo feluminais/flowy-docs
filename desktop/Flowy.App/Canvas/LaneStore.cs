@@ -47,9 +47,53 @@ internal sealed class LaneStore
     internal const int Most = 20000;
 
     private Dictionary<string, Held> _slots = [];
+    private string _orthoKey = "";
+    private Dictionary<string, CoreRect> _orthoBoxes = [];
+    private Dictionary<string, (string From, string To, OrthoPath Route)> _orthoById = [];
+    private Dictionary<string, (string From, string To, OrthoPath Route)> _orthoByPair = [];
 
     /// <summary>How many lanes the store holds, for the tests.</summary>
     internal int Count => _slots.Count;
+
+    /// <summary>
+    /// Pre-route all right-angled lone lines of a view together so ports spread cleanly, boxes are avoided and parallel segments stay separated.
+    /// Returns true when the scene changed and routes were recomputed.
+    /// </summary>
+    public bool SetOrthoScene(IReadOnlyList<OrthoBox> boxes, IReadOnlyList<OrthoEdge> edges)
+    {
+        var sig = $"{string.Join('|', boxes.Select(b => $"{b.Id}:{b.Rect.X},{b.Rect.Y},{b.Rect.Width},{b.Rect.Height}"))}#{string.Join('|', edges.Select(e => $"{e.Id}:{e.From}>{e.To}"))}";
+        if (sig == _orthoKey) return false;
+        _orthoKey = sig;
+        _orthoBoxes = boxes.ToDictionary(b => b.Id, b => b.Rect, StringComparer.Ordinal);
+        var routed = OrthoRoute.RouteOrthogonal(boxes, edges);
+        _orthoById = new Dictionary<string, (string, string, OrthoPath)>(StringComparer.Ordinal);
+        _orthoByPair = new Dictionary<string, (string, string, OrthoPath)>(StringComparer.Ordinal);
+        foreach (var e in edges)
+        {
+            if (!routed.TryGetValue(e.Id, out var route)) continue;
+            var entry = (e.From, e.To, route);
+            _orthoById[e.Id] = entry;
+            _orthoByPair.TryAdd($"{e.From}\u0001{e.To}", entry);
+            _orthoByPair.TryAdd(SceneBuilder.LineId(e.From, e.To), entry);
+        }
+        foreach (var k in _slots.Keys.Where(k => k.Contains("\u0001angled\u0001", StringComparison.Ordinal)).ToList())
+            _slots.Remove(k);
+        return true;
+    }
+
+    private OrthoPath? OrthoFor(string? strand, LaneEnd from, LaneEnd to)
+    {
+        if (!_orthoBoxes.TryGetValue(from.Id, out var ba) || !_orthoBoxes.TryGetValue(to.Id, out var bb) || ba != from.Rect || bb != to.Rect)
+            return null;
+        (string From, string To, OrthoPath Route) entry;
+        if (strand is not null && _orthoById.TryGetValue(strand, out var byId)) entry = byId;
+        else if (_orthoByPair.TryGetValue($"{from.Id}\u0001{to.Id}", out var byDir)) entry = byDir;
+        else if (_orthoByPair.TryGetValue(SceneBuilder.LineId(from.Id, to.Id), out var byPair)) entry = byPair;
+        else return null;
+        if (entry.From == from.Id && entry.To == to.Id) return entry.Route;
+        if (entry.From == to.Id && entry.To == from.Id) return OrthoRoute.BuildOrthoPath(entry.Route.Points.Reverse().ToList());
+        return null;
+    }
 
     /// <summary>
     /// The lane for <paramref name="strand"/> (null where the caller has no strand id: the pair's own id, which is also the id of the line the reader draws for the pair) in
@@ -67,6 +111,11 @@ internal sealed class LaneStore
             var made = Lanes.LaneGeometry(new LaneBox(from.Id, from.Rect, from.Edge), new LaneBox(to.Id, to.Rect, to.Edge), slot!.Value, pose ?? LanePose.Rest, style);
             var path = made.AsLinePath();
             lane = new Lane(path, StreamGeometry.Parse(path.Data), made.Points);
+        }
+        else if (style == "angled" && OrthoFor(strand, from, to) is { } ortho)
+        {
+            var path = ortho.AsLinePath();
+            lane = new Lane(path, StreamGeometry.Parse(path.Data), ortho.Points);
         }
         else
         {

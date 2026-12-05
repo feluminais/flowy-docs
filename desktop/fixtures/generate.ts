@@ -31,6 +31,7 @@ import { dumpPerf, dumpPerfView } from './perf.ts'
 import { dumpStates } from './states.ts'
 import { dumpCaptions, dumpStops } from './structure.ts'
 import { dumpOps } from './ops.ts'
+import { dumpOrtho } from './ortho.ts'
 import { dumpYamlView } from './yamlview.ts'
 import { dumpYamlWrite } from './yaml-write.ts'
 import { dumpNavigation, dumpScenes } from './scene.ts'
@@ -53,6 +54,7 @@ const writeCompact = async (name: string, data: unknown) => {
 for (const [name, dir] of Object.entries(fixtureDirs())) await write(name, await dumpFolder(dir))
 await write('folder-rules', dumpFolderRules())
 await write('geometry', dumpGeometry())
+await write('ortho', dumpOrtho())
 await write('appearance', await dumpLook())
 await write('placement', await dumpLayout())
 await write('scenes', await dumpScenes())

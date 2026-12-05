@@ -3,6 +3,8 @@ import type { LineStyle } from '../../src/core/model.ts'
 import type { Point } from '../../src/core/heads.ts'
 import { isLaned, laneGeometry, REST, SPREAD } from '../../src/core/lanes.ts'
 import type { LaneBox, Pose, Slot } from '../../src/core/lanes.ts'
+import { buildOrthoPath, routeOrthogonal } from '../../src/core/ortho.ts'
+import type { OrthoBox, OrthoEdge, OrthoPath } from '../../src/core/ortho.ts'
 import { lineEnds, lineId, ports } from './graph.ts'
 import type { Outline, Rect } from './graph.ts'
 
@@ -73,17 +75,79 @@ export type LaneStore = {
    * the other way between the same two shapes is another lane: its path starts at the other shape. With a `slot` of a pair of two lines or more the lane is the one it is among them, in `style`.
    */
   laneFor(strand: string | undefined, style: LineStyle, from: LaneEnd, to: LaneEnd, pose?: Pose, slot?: Slot): Lane
+  /**
+   * Pre-route all right-angled lone lines of a view together so ports spread cleanly, boxes are avoided and parallel segments stay separated.
+   * No-op when the boxes and edges have not changed since the last call.
+   */
+  setOrthoScene(boxes: readonly OrthoBox[], edges: readonly OrthoEdge[]): void
+  /** Drop the current right-angled scene routes. */
+  clearOrthoScene(): void
 }
+
+type RoutedEntry = { from: string; to: string; route: OrthoPath }
 
 export function createLaneStore(): LaneStore {
   let held = new Map<string, Held>()
+  let orthoKey = ''
+  let orthoBoxes = new Map<string, Rect>()
+  let orthoById = new Map<string, RoutedEntry>()
+  let orthoByPair = new Map<string, RoutedEntry>()
+
+  const orthoFor = (strand: string | undefined, from: LaneEnd, to: LaneEnd): Lane | undefined => {
+    const ba = orthoBoxes.get(from.id)
+    const bb = orthoBoxes.get(to.id)
+    if (!ba || !bb || !sameRect(ba, from.rect) || !sameRect(bb, to.rect)) return undefined
+    const entry = (strand !== undefined ? orthoById.get(strand) : undefined)
+      ?? orthoByPair.get(`${from.id}\u0001${to.id}`)
+      ?? orthoByPair.get(lineId(from.id, to.id))
+    if (!entry) return undefined
+    if (entry.from === from.id && entry.to === to.id) return entry.route
+    if (entry.from === to.id && entry.to === from.id) return buildOrthoPath([...entry.route.points].reverse())
+    return undefined
+  }
+
   return {
+    setOrthoScene(boxes, edges) {
+      const sig = `${boxes.map(b => `${b.id}:${b.rect.x},${b.rect.y},${b.rect.width},${b.rect.height}`).join('|')}#${edges.map(e => `${e.id}:${e.from}>${e.to}`).join('|')}`
+      if (sig === orthoKey) return
+      orthoKey = sig
+      orthoBoxes = new Map(boxes.map(b => [b.id, { ...b.rect }]))
+      const routed = routeOrthogonal(boxes, edges)
+      orthoById = new Map()
+      orthoByPair = new Map()
+      for (const e of edges) {
+        const route = routed.get(e.id)
+        if (!route) continue
+        const entry: RoutedEntry = { from: e.from, to: e.to, route }
+        orthoById.set(e.id, entry)
+        const dirKey = `${e.from}\u0001${e.to}`
+        if (!orthoByPair.has(dirKey)) orthoByPair.set(dirKey, entry)
+        const pairKey = lineId(e.from, e.to)
+        if (!orthoByPair.has(pairKey)) orthoByPair.set(pairKey, entry)
+      }
+      // Drop cached angled lone paths so callers pick up the new view routes.
+      for (const key of [...held.keys()]) {
+        if (key.includes('\u0001angled\u0001')) held.delete(key)
+      }
+    },
+    clearOrthoScene() {
+      if (orthoKey === '') return
+      orthoKey = ''
+      orthoBoxes = new Map()
+      orthoById = new Map()
+      orthoByPair = new Map()
+      for (const key of [...held.keys()]) {
+        if (key.includes('\u0001angled\u0001')) held.delete(key)
+      }
+    },
     laneFor(strand, style, from, to, pose = REST, slot) {
       const key = `${strand ?? lineId(from.id, to.id)}\u0001${from.id}\u0001${to.id}\u0001${style}\u0001${poseKey(pose)}\u0001${slotKey(slot)}`
       const found = held.get(key)
       if (found && sameRect(found.a, from.rect) && sameRect(found.b, to.rect) && found.edgeA === from.edge && found.edgeB === to.edge) return found.lane
       if (held.size >= MOST) held = new Map()
-      const lane = isLaned(slot) ? laneGeometry(from, to, slot, pose, style) : draw(style, from.rect, to.rect, from.edge, to.edge)
+      const lane = isLaned(slot)
+        ? laneGeometry(from, to, slot, pose, style)
+        : (style === 'angled' ? orthoFor(strand, from, to) : undefined) ?? draw(style, from.rect, to.rect, from.edge, to.edge)
       // The rects are copied: a caller may go on moving the object it passed.
       held.set(key, { a: { ...from.rect }, b: { ...to.rect }, edgeA: from.edge, edgeB: to.edge, lane })
       return lane
