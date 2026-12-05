@@ -21,9 +21,9 @@ public class KindsViewTests
 
     private static string[] Names => [.. Kinds.All.Select(k => k.Name)];
 
-    private static (CanvasView Canvas, Window Window) Show(Folder folder, string view = "root")
+    private static (CanvasView Canvas, Window Window) Show(Folder folder, string view = "root", bool patterns = true)
     {
-        var canvas = new CanvasView();
+        var canvas = new CanvasView { Patterns = patterns };
         var window = new Window { Width = 1000, Height = 700, Content = canvas };
         window.Show();
         canvas.SetScene(SceneBuilder.Build(folder.Model, view, null, folder.Problems, new Focus()), "straight", []);
@@ -51,13 +51,16 @@ public class KindsViewTests
     }
 
     [AvaloniaFact]
-    public void The_canvas_keys_the_kinds_it_draws_in_the_order_of_the_list_and_the_plain_line_with_them()
+    public void The_canvas_keys_the_kinds_it_draws_in_the_order_of_the_list_without_plain_line()
     {
         var (canvas, _) = Show(Load());
-        // A mixed pair draws plain, as does a word that is none of the six, so the plain line is on show too.
-        Assert.Equal([.. Names, "Plain line"], canvas.KindKeyWords);
+        Assert.Equal(Names, canvas.KindKeyWords);
         Assert.True(canvas.KindKeyHost.IsVisible);
         Assert.NotNull(canvas.KindKeyHost.Child);
+        // With Patterns off, idle lines draw plain and no kind key shows.
+        canvas.Patterns = false;
+        Assert.Empty(canvas.KindKeyWords);
+        Assert.False(canvas.KindKeyHost.IsVisible);
     }
 
     [AvaloniaFact]
@@ -131,7 +134,7 @@ public class KindsViewTests
         Assert.Equal(Kinds.PlainLook, plain.Look);
         Assert.Equal((44d, 24d), (plain.Width, plain.Height));
         Assert.Equal(Names, KindKeyView.Words(Kinds.All.Select(k => k.Id).ToList(), false));
-        Assert.Equal("Plain line", KindKeyView.Words(["stream"], true)[^1]);
+        Assert.Equal(["Request then stream"], KindKeyView.Words(["stream"], true));
         Assert.Empty(KindKeyView.Words([], true)); // a plain line alone is no key
         Assert.Null(KindKeyView.Of([], true));
     }

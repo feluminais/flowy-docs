@@ -45,6 +45,22 @@ internal static class KindMarks
     /// <summary>The dashes (px, as SVG counts them) as a pen <paramref name="thickness"/> thick takes them, a dash being counted in its own widths; null for a solid line.</summary>
     public static DashStyle? Dash(IReadOnlyList<double>? dashes, double thickness) =>
         dashes is { Count: > 0 } ? new DashStyle(dashes.Select(d => d / thickness).ToList(), 0) : null;
+
+    /// <summary>The theme brush resource key for a connection kind, or <c>EdgeBrush</c> for none.</summary>
+    public static string BrushKey(string? kind) => kind switch
+    {
+        "request" => "KindRequestBrush",
+        "stream" => "KindStreamBrush",
+        "publish" => "KindPublishBrush",
+        "cached" => "KindCachedBrush",
+        "object" => "KindObjectBrush",
+        "extension" => "KindExtensionBrush",
+        _ => "EdgeBrush",
+    };
+
+    /// <summary>The kind id that owns <paramref name="look"/>, or null for the plain look.</summary>
+    public static string? KindOfLook(LineLook? look) =>
+        look is null ? null : Kinds.All.FirstOrDefault(k => Kinds.SameLook(k.Look, look))?.Id;
 }
 
 /// <summary>
@@ -125,7 +141,8 @@ internal sealed class LookSwatch : Control
     public override void Render(DrawingContext context)
     {
         base.Render(context);
-        Sketch(context, _look, _both, AppTheme.Brush(this, _inUse ? "AccentBrush" : "EdgeBrush"), AppTheme.Brush(this, "BgBrush"), Pad, Width - Pad, Height / 2, _inUse ? LitThickness : Thickness);
+        var key = _inUse ? "AccentBrush" : KindMarks.BrushKey(KindMarks.KindOfLook(_look));
+        Sketch(context, _look, _both, AppTheme.Brush(this, key), AppTheme.Brush(this, "BgBrush"), Pad, Width - Pad, Height / 2, _inUse ? LitThickness : Thickness);
     }
 
     /// <summary>A line drawn small from (<paramref name="x0"/>, <paramref name="y"/>) to (<paramref name="x1"/>, <paramref name="y"/>) with its pattern and marks: what a swatch is, and the sample that starts the label of a line among others on the canvas.</summary>

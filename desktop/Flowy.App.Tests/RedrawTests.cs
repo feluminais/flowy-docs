@@ -65,6 +65,12 @@ public class RedrawTests
         },
         ["the search"] = (_, reader) => reader.OpenSearch("or"),
         ["the shortcut list"] = (window, _) => window.KeyPress(Key.OemQuestion, RawInputModifiers.Shift, PhysicalKey.Slash, "?"),
+        ["the pair communication overlay"] = (_, reader) =>
+        {
+            reader.GoTo("shop");
+            reader.OpenLine("web", "api");
+            reader.ShowPairOverlay("shop", "web", "api");
+        },
     };
 
     /// <summary>Every tab of the rails, and everything else that can be open.</summary>

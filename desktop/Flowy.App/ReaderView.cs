@@ -96,6 +96,9 @@ internal sealed partial class ReaderView : Grid, IDisposable
     private (double Nav, double Details) _fitRoom; // how much of the canvas the navigator and Details covered when the view was last fitted
     private SearchBox? _search;
     private ShortcutsCard? _shortcuts;
+    private PairOverlay? _pairOverlay;
+    private bool _patterns;
+    private string? _filterKind;
     private Notice? _notice;
     private IDisposable? _opening; // a click on a box that opens, waiting out the double-click window
     private string? _openingBox; // that box: a Ctrl+click in the meantime still counts it as picked
@@ -146,6 +149,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
         };
         _nav.Explorer.Sketches.Opened += dir => ModelPicked?.Invoke(dir);
         _bar.LinesChosen += ChooseLines;
+        _bar.PatternsClicked += TogglePatterns;
         _bar.SearchClicked += ToggleSearch;
         _bar.HelpClicked += ToggleShortcuts;
         _bar.EditClicked += () => SetEditing(!Editing);
@@ -175,6 +179,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
         Children.Add(beside);
 
         _canvas.BoxClicked += BoxClicked;
+        _canvas.KindPicked += PickKind;
         _canvas.BoxDoubleClicked += id =>
         {
             if (CanOpen(id)) ZoomInto(id);
@@ -702,6 +707,9 @@ internal sealed partial class ReaderView : Grid, IDisposable
         else if (Recording is { } rec) shown = EditGestures.RecordingShown(model, view, rec, LineStyle);
         var line = _side is Side.Line l ? l.Id : null;
         var scene = SceneBuilder.Build(model, view, shown, folder.Problems, new Focus(SelectedBox, line, _hover), new SceneDrawing(LineStyle, line)); // the line picked opens the trunks of its pair
+        var separate = model.Pairs == "separate";
+        _canvas.Patterns = separate || _patterns;
+        _canvas.FilterKind = _filterKind;
         _canvas.SetScene(scene, LineStyle, SelectedBoxes);
         // Where shapes stand at this stop, folded from the flow's start and the steps up to it: nothing is stored, so stepping back needs no undo.
         // While the Performance panel is open a run over time sets the states instead (a flow waits behind the panel).
@@ -715,7 +723,22 @@ internal sealed partial class ReaderView : Grid, IDisposable
     {
         _bar.ShowCrumbs(model, view);
         _bar.ShowLines(Editing ? model.LineStyle : _ownLines ?? model.LineStyle, Editing ? "For everyone (saved in model.yaml)" : "This screen only");
+        _bar.ShowPatterns(model.Pairs != "separate", _patterns);
         _bar.ShowProblems(_folder!.Problems);
+    }
+
+    /// <summary>Toggles pattern colours and marks across a general doc view.</summary>
+    private void TogglePatterns()
+    {
+        _patterns = !_patterns;
+        if (!_patterns) _filterKind = null;
+        Refresh();
+    }
+
+    private void PickKind(string? kind)
+    {
+        _filterKind = kind;
+        _canvas.FilterKind = _filterKind;
     }
 
     /// <summary>A line style picked in the bar. Editing, it sets the project's style, which everyone sees (lines: in model.yaml); reading, it changes only this screen.</summary>
@@ -778,7 +801,8 @@ internal sealed partial class ReaderView : Grid, IDisposable
                 _panel.ShowLineEditor(model, view, from, to, _folder!.Problems, RunAsync, CloseDetails, AskDelete, strand, SetHover);
                 break;
             case Side.Line { From: var from, To: var to, View: var lineView, Strand: var strand }:
-                _panel.ShowLine(model, lineView ?? view, from, to, _folder!.Problems, strand, SetHover);
+                var targetView = lineView ?? view;
+                _panel.ShowLine(model, targetView, from, to, _folder!.Problems, strand, SetHover, () => ShowPairOverlay(targetView, from, to));
                 break;
             case Side.Add when Editing:
                 _panel.ShowAdd(model, view, RunAsync, OpenObject);
@@ -852,6 +876,8 @@ internal sealed partial class ReaderView : Grid, IDisposable
         _view = view;
         _playback.Head = null;
         _hover = null;
+        _filterKind = null;
+        ClosePairOverlay(false);
         if (_compareMode.State is { Kind: "flow" }) CloseCompare(false); // two flows are compared on their own views, so going to a level ends it; two runs are compared on the level, and both follow it
         if (_side is not (null or Side.Box)) _side = null; // lines belong to one view
         Refresh();
@@ -1119,6 +1145,28 @@ internal sealed partial class ReaderView : Grid, IDisposable
     }
 
     private void ToggleShortcuts() => ShowShortcuts(_shortcuts is null);
+
+    /// <summary>Whether the focused pair communication overlay is open, for tests.</summary>
+    internal bool PairOverlayOpen => _pairOverlay is not null;
+
+    /// <summary>Opens the focused pair communication overlay for two shapes in <paramref name="view"/>.</summary>
+    internal void ShowPairOverlay(string view, string from, string to)
+    {
+        ClosePairOverlay(false);
+        if (_folder is not { } folder) return;
+        _pairOverlay = new PairOverlay(folder.Model, view, from, to, () => ClosePairOverlay(true));
+        _overlay.Children.Add(_pairOverlay);
+    }
+
+    /// <summary>Closes the focused pair communication overlay if open.</summary>
+    internal void ClosePairOverlay(bool refocus = false)
+    {
+        if (_pairOverlay is not { } overlay) return;
+        var held = KeyboardFocus.Within(overlay);
+        _overlay.Children.Remove(overlay);
+        _pairOverlay = null;
+        if (refocus && held) KeyboardFocus.HandBack(this);
+    }
 
     private void Jump(Problem problem)
     {

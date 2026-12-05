@@ -144,8 +144,19 @@ internal sealed class BackLayer : Control
     {
         var rects = scene.Boxes.ToDictionary(b => b.Id, b => b.Rect);
         var outlines = scene.Boxes.ToDictionary(b => b.Id, b => Look.DefOf(b.Object).Edge); // where a line meets each shape
+        var orthoChanged = false;
+        if (style == "angled")
+        {
+            var orthoBoxes = scene.Boxes.Select(b => new OrthoBox(b.Id, b.Rect, outlines[b.Id])).ToList();
+            var orthoEdges = scene.Edges
+                .Where(e => rects.ContainsKey(e.From) && rects.ContainsKey(e.To) && !Lanes.IsLaned(e.Slot))
+                .Select(e => new OrthoEdge(e.Id, e.From, e.To))
+                .ToList();
+            orthoChanged = _lanes.SetOrthoScene(orthoBoxes, orthoEdges);
+        }
         // Dragging a box moves it and the lines at it; every other line is as it was, and is not worked out again (a path parsed, a label measured).
-        var before = style == _style ? _lines.ToDictionary(l => l.Edge.Id) : [];
+        // When right-angled routes changed for the view as a whole, rebuild every edge so detours and track shifts stay in sync.
+        var before = style == _style && !orthoChanged ? _lines.ToDictionary(l => l.Edge.Id) : [];
         _style = style;
         _lines = scene.Edges
             .Where(e => rects.ContainsKey(e.From) && rects.ContainsKey(e.To))
@@ -373,6 +384,34 @@ internal sealed class BackLayer : Control
 
     private double _litFade = 1;
     private double _litFadeSeveral = 1;
+    private bool _patterns;
+    private string? _filterKind;
+
+    /// <summary>Whether communication patterns (kind colour and marks) are drawn on all lines; false in general docs until toggled on (an active flow step still shows its kind).</summary>
+    public bool Patterns
+    {
+        get => _patterns;
+        set
+        {
+            if (_patterns == value) return;
+            _patterns = value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>When set, only lines of this kind stay full strength and the rest dim.</summary>
+    public string? FilterKind
+    {
+        get => _filterKind;
+        set
+        {
+            if (_filterKind == value) return;
+            _filterKind = value;
+            InvalidateVisual();
+        }
+    }
+
+    private bool ShowPattern(SceneEdge e) => _patterns || e.Flags.HasFlag(EdgeFlags.Active);
 
     /// <summary>How strong the lines a step has lit are drawn: 1, or less while a step that timed out has dimmed them (see MotionMath.LitOpacity).</summary>
     public double LitFade
@@ -399,9 +438,10 @@ internal sealed class BackLayer : Control
     }
 
     private double Fade(SceneEdge e) =>
+        _filterKind is not null && (!ShowPattern(e) || e.Kind != _filterKind) ? 0.15 :
         _failures?.LightOfLine(e.From, e.To) == FailLight.Dim ? 0.15 :
         e.Flags.HasFlag(EdgeFlags.Dim) ? (ChangeOf(e) is null ? 0.15 : 0.6) : // a mark on a line off the step on show stays readable
- e.Flags.HasFlag(EdgeFlags.Lane) ? 0.55 : e.Flags.HasFlag(EdgeFlags.Kin) ? Lanes.KinOpacity : e.Flags.HasFlag(EdgeFlags.Faint) ? 0.25
+        e.Flags.HasFlag(EdgeFlags.Lane) ? 0.55 : e.Flags.HasFlag(EdgeFlags.Kin) ? Lanes.KinOpacity : e.Flags.HasFlag(EdgeFlags.Faint) ? 0.25
         : e.Flags.HasFlag(EdgeFlags.Active) && e.Flags.HasFlag(EdgeFlags.Several) ? _litFadeSeveral
         : e.Flags.HasFlag(EdgeFlags.Active) || e.Flags.HasFlag(EdgeFlags.Step) ? _litFade : 1;
 
@@ -463,15 +503,21 @@ internal sealed class BackLayer : Control
     {
         var e = line.Edge;
         var lit = e.Flags.HasFlag(EdgeFlags.Active) || e.Flags.HasFlag(EdgeFlags.Step);
-        var emphasised = lit || e.Selected || e.Flags.HasFlag(EdgeFlags.Hover);
-        var brush = e.Flags.HasFlag(EdgeFlags.Problem) && !lit ? Brush("WarnBrush") : emphasised ? accent : Brush("EdgeBrush");
-        var thickness = ThicknessOf(lit, e.Selected || e.Flags.HasFlag(EdgeFlags.Hover), WidthOf(e.PairId));
+        var showPattern = ShowPattern(e);
+        var look = showPattern ? e.Look : null;
+        var kindBrush = showPattern && e.Kind is not null ? Brush(KindMarks.BrushKey(e.Kind)) : null;
+        var picked = e.Selected || e.Flags.HasFlag(EdgeFlags.Hover);
+        var brush = e.Flags.HasFlag(EdgeFlags.Problem) && !lit ? Brush("WarnBrush")
+            : picked ? accent
+            : lit ? (kindBrush ?? accent)
+            : (kindBrush ?? Brush("EdgeBrush"));
+        var thickness = ThicknessOf(lit, picked, WidthOf(e.PairId));
         if (_failures?.LightOfLine(e.From, e.To) == FailLight.Fails) // the line a picked failure mode fails, in the colour of the mode's band
         {
             brush = Brush(_failures.LitBand switch { RiskBand.High => "DangerBrush", RiskBand.Medium => "WarnBrush", _ => "MutedBrush" });
             thickness = 2.5;
         }
-        var dashes = DashesOf(e.Flags, e.Look, _widths is not null);
+        var dashes = DashesOf(e.Flags, look, _widths is not null);
         if (dashes is not null && _widths is null && !lit && thickness < 2) thickness = 2; // a dash-dot line has about 6 tenths of the ink of a solid one, so it is a little wider than the 1.5 the others rest at (the browser's .dashdot)
         var dash = KindMarks.Dash(dashes, thickness);
         using var opacity = context.PushOpacity(OpacityOf(e));
@@ -492,7 +538,7 @@ internal sealed class BackLayer : Control
         // its tail on the start.
         var scale = MarkScaleOf(WidthOf(e.PairId), e.Lanes);
         var ground = Brush("BgBrush");
-        var marks = KindKey.MarksOf(e.Look, e.Both);
+        var marks = KindKey.MarksOf(look, e.Both);
         KindMarks.Draw(context, marks.Head, brush, ground, line.Path.End, line.Path.Direction, scale);
         if (marks.HeadAtStart) KindMarks.Draw(context, marks.Head, brush, ground, line.Path.Start, line.Path.StartDirection, scale);
         if (marks.Tail is { } tail) KindMarks.Draw(context, tail, brush, ground, line.Path.Start, line.Path.StartDirection, scale);

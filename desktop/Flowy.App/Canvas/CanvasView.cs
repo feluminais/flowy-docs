@@ -178,6 +178,33 @@ internal sealed class CanvasView : Border
     /// <summary>The words in the key now, in order, for tests.</summary>
     internal IReadOnlyList<string> KindKeyWords { get; private set; } = [];
 
+    /// <summary>A kind in the canvas key was clicked to isolate (or clear) its lines.</summary>
+    public event Action<string?>? KindPicked;
+
+    /// <summary>Whether communication patterns (kind colour and marks) are shown on all lines.</summary>
+    public bool Patterns
+    {
+        get => _back.Patterns;
+        set
+        {
+            if (_back.Patterns == value) return;
+            _back.Patterns = value;
+            if (_scene is not null) ShowKindKey(_scene);
+        }
+    }
+
+    /// <summary>When set, only lines of this kind stay full strength and the rest dim.</summary>
+    public string? FilterKind
+    {
+        get => _back.FilterKind;
+        set
+        {
+            if (_back.FilterKind == value) return;
+            _back.FilterKind = value;
+            if (_scene is not null) ShowKindKey(_scene);
+        }
+    }
+
     private void ArrangeKindKey()
     {
         var width = Bounds.Width;
@@ -192,14 +219,16 @@ internal sealed class CanvasView : Border
         atTop ? Math.Max(120, width - 8 - 60)
         : Math.Min(640, Math.Max(120, width - left - 16));
 
-    /// <summary>Shows the key for the lines of <paramref name="scene"/>: one swatch and name for each kind drawn now, and the plain line when one is drawn too. Built again only when that changes.</summary>
+    /// <summary>Shows the key for the lines of <paramref name="scene"/>: one swatch and name for each kind drawn now. Built again only when that changes.</summary>
     private void ShowKindKey(Scene scene)
     {
-        var (kinds, plain, stacked, inUse) = KindKey.OnScreen(scene.Edges);
-        var signature = $"{string.Join(',', kinds)}{(plain ? "+plain" : "")}{(stacked ? "+stacked" : "")}{(inUse ? "+inuse" : "")}";
+        var visible = _back.Patterns ? scene.Edges : scene.Edges.Select(e => e.Flags.HasFlag(EdgeFlags.Active) ? e : e with { Look = null }).ToList();
+        var (kinds, plain, stacked, inUse) = KindKey.OnScreen(visible);
+        var picked = _back.FilterKind;
+        var signature = $"{string.Join(',', kinds)}{(stacked ? "+stacked" : "")}{(inUse ? "+inuse" : "")}|pick:{picked}";
         if (signature == _kindKeyFor) return;
         _kindKeyFor = signature;
-        var key = KindKeyView.Of(kinds, plain, stacked, inUse);
+        var key = KindKeyView.Of(kinds, plain, stacked, inUse, picked, KindPicked is null ? null : id => KindPicked.Invoke(id));
         _kindKey.Child = key;
         _kindKey.IsVisible = key is not null;
         KindKeyWords = KindKeyView.Words(kinds, plain, stacked, inUse);

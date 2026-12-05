@@ -15,10 +15,11 @@ import { UsedBy } from './UsedBy.tsx'
  * What the right-hand side and the foot of the canvas hold for the picked shapes, line or flow: Details, the Used by panel of a delete, the bar of several shapes, Add and the
  * recorder. `open` is whether the Details side is out.
  */
-export function DetailsPanels({ model, view, side, open, comparing, editing, recording, problems, codeBase, run, stateMarks, totals, setSide, onClose, onDelete, onRemove, onFlag, announce, onHover, onOpenFlow }: {
+export function DetailsPanels({ model, view, side, open, comparing, editing, recording, problems, codeBase, run, stateMarks, totals, setSide, onClose, onDelete, onRemove, onFlag, announce, onHover, onOpenFlow, onVisualize }: {
   model: Model; view: string; side: Side | undefined; open: boolean; comparing: boolean; editing: boolean; recording: FlowSide | undefined; problems: Problem[]; codeBase: string | undefined
   run: SaveEdit; stateMarks: Record<string, StateMark>; totals: Outline['totals']; setSide: (side: Side | undefined) => void; onClose: () => void; onDelete: Delete; onRemove: () => void
   onFlag: (ids: string[]) => void; announce: (text: string) => void; onHover: (id: string | undefined) => void; onOpenFlow: (id: string) => void
+  onVisualize?: (pair: { view: string; from: string; to: string }) => void
 }) {
   return (
     <>
@@ -28,7 +29,8 @@ export function DetailsPanels({ model, view, side, open, comparing, editing, rec
       )}
       {open && side === undefined && view === ROOT && !comparing && <OverviewPanel model={model} totals={totals} editing={editing} run={run} onClose={onClose} />}
       {open && side?.kind === 'line' && (
-        <LinePanel model={model} view={side.view ?? view} from={side.from} to={side.to} strand={side.strand} editing={editing} problems={problems} run={run} onClose={onClose} onDelete={onDelete} onHover={onHover} focusLabel={side.focusLabel} />
+        <LinePanel model={model} view={side.view ?? view} from={side.from} to={side.to} strand={side.strand} editing={editing} problems={problems} run={run} onClose={onClose} onDelete={onDelete} onHover={onHover}
+          onVisualize={onVisualize ? () => onVisualize({ view: side.view ?? view, from: side.from, to: side.to }) : undefined} focusLabel={side.focusLabel} />
       )}
       {editing && side?.kind === 'usedby' && (
         <UsedBy model={model} targets={side.targets} run={run} onFlag={onFlag}

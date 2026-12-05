@@ -439,7 +439,7 @@ internal sealed class SidePanel : Border
     /// A line in the view: its two ends, and the connections it stands for, each with its label and problems. A view draws one line between two
     /// shapes, so when connections run both ways they are listed under one heading per way.
     /// </summary>
-    public void ShowLine(Model model, string view, string from, string to, IReadOnlyList<Problem> problems, string? strand = null, Action<string?>? hover = null)
+    public void ShowLine(Model model, string view, string from, string to, IReadOnlyList<Problem> problems, string? strand = null, Action<string?>? hover = null, Action? visualize = null)
     {
         var lines = Navigation.ConnectionsOf(model, view, from, to);
         if (lines.Count == 0)
@@ -457,6 +457,13 @@ internal sealed class SidePanel : Border
         var kinded = drawn is not null || lines.Any(l => Kinds.KindOf(l.Connection) is not null); // only then does each card say what its own kind is
         var column = new StackPanel { Spacing = 14 };
         column.Children.Add(LineHeader(model, ways.From, ways.To, ways.Both, LookOfLines(lines, ways.Both)));
+        if (visualize is not null)
+        {
+            var btn = new Button { HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
+            Chrome.Fill(btn, Icons.Route, "Visualize communication");
+            btn.Click += (_, _) => visualize();
+            column.Children.Add(btn);
+        }
         foreach (var way in ways.Groups)
         {
             column.Children.Add(way.Heading);

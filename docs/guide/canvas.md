@@ -12,7 +12,9 @@ The keys are in [Shortcuts](../shortcuts.md).
 - Faded, dashed shape: it lives elsewhere, and something here connects to it, or it is a person a flow here names. People wait above, the rest where fewer lines cross.
 - Arrowhead at both ends: connections run both ways, and the line's panel lists each way under its own heading.
 - "!" on a shape: a problem. "N problems" in the top bar lists them.
-- Key at the canvas foot: the [connection kinds](kinds.md) drawn, and any Plain line beside them.
+- Patterns (top bar): colours lines by their [connection kind](kinds.md) and opens the key at the canvas foot. Click a kind in the key to isolate its lines; click again to clear.
+- Key at the canvas foot: the [connection kinds](kinds.md) drawn when Patterns is on, in a sketch, or on the active step of a playing flow.
+- Visualize communication (in a line's Details panel): opens a focused view of every connection between the two shapes with their colours, marks, labels and payloads.
 - Line label: shows on hover, or while its shape is selected.
 - Lines (top bar): straight, curved or angled for your screen, until you pick the project's own style. In edit mode it sets `lines`.
 - Explorer: shapes that hold others first, then by name in any case, with numbers read as numbers. A row's number counts one level, its tooltip every level, and a dot says a problem is in there.

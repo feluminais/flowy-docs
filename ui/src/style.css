@@ -21,6 +21,12 @@
   --store: #d4537e;
   --component: #d85a30;
   --external: #888780;
+  --kind-request: #2563eb;
+  --kind-stream: #0284c7;
+  --kind-publish: #0d9488;
+  --kind-cached: #b45309;
+  --kind-object: #7c3aed;
+  --kind-extension: #be185d;
   --tint: color-mix(in srgb, var(--accent) 10%, transparent);
   --hover: color-mix(in srgb, var(--fg) 8%, transparent);
   font: 14px/1.45 system-ui, sans-serif;
@@ -52,6 +58,12 @@
     --store: #ed93b1;
     --component: #f0997b;
     --external: #b4b2a9;
+    --kind-request: #60a5fa;
+    --kind-stream: #38bdf8;
+    --kind-publish: #2dd4bf;
+    --kind-cached: #fbbf24;
+    --kind-object: #a78bfa;
+    --kind-extension: #f472b6;
     --tint: color-mix(in srgb, var(--accent) 16%, transparent);
     --hover: color-mix(in srgb, var(--fg) 10%, transparent);
   }
@@ -79,6 +91,12 @@
   --store: #ed93b1;
   --component: #f0997b;
   --external: #b4b2a9;
+  --kind-request: #60a5fa;
+  --kind-stream: #38bdf8;
+  --kind-publish: #2dd4bf;
+  --kind-cached: #fbbf24;
+  --kind-object: #a78bfa;
+  --kind-extension: #f472b6;
   --tint: color-mix(in srgb, var(--accent) 16%, transparent);
   --hover: color-mix(in srgb, var(--fg) 10%, transparent);
 }
@@ -262,15 +280,26 @@ svg { flex: none; }
 .kmark.fill { fill: var(--c); stroke: none; }
 .kmark.stroke { fill: none; stroke: var(--c); stroke-linecap: round; stroke-linejoin: round; }
 .kmark.hollow { fill: var(--bg); stroke: var(--c); stroke-linecap: round; stroke-linejoin: round; }
+/* Communication pattern colours: active when Patterns mode is on, in sketches, or on a playing flow's active step. State colours (selected, hover, problem, fails) come after and override. */
+.react-flow__edge.kind-request { --kind-c: var(--kind-request); }
+.react-flow__edge.kind-stream { --kind-c: var(--kind-stream); }
+.react-flow__edge.kind-publish { --kind-c: var(--kind-publish); }
+.react-flow__edge.kind-cached { --kind-c: var(--kind-cached); }
+.react-flow__edge.kind-object { --kind-c: var(--kind-object); }
+.react-flow__edge.kind-extension { --kind-c: var(--kind-extension); }
+.react-flow__edge[class*="kind-"] .react-flow__edge-path { stroke: var(--kind-c); }
+.react-flow__edge[class*="kind-"] .head { fill: var(--kind-c); }
+.react-flow__edge[class*="kind-"] .kmark { --c: var(--kind-c); }
+.react-flow__edge[class*="kind-"] .trunk-hair, .react-flow__edge[class*="kind-"] .trunk-chip rect { stroke: var(--kind-c); }
 /* A kind's pattern: dash-dot for an extension point (the numbers are core's DASHES). A lit line is solid, except one of several side by side, which keeps its kind's pattern; a step's line, a lane and a line under a run's traffic keep their own. */
 /* 2 wide where the others are 1.5: a dash-dot line has about 6 tenths of the ink of a solid one, and on the dark ground it read dimmer than its neighbours (a picked or lit line is wider than this anyway). */
 .react-flow__edge-path.dashdot { stroke-dasharray: 11 3 2 3; stroke-width: 2; }
 .react-flow__edge.active .react-flow__edge-path, .react-flow__edge.step .react-flow__edge-path {
-  stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: none;
+  stroke: var(--kind-c, var(--accent)); stroke-width: 2.5; stroke-dasharray: none;
 }
 .react-flow__edge.active.several .react-flow__edge-path.dashdot { stroke-dasharray: 11 3 2 3; }
-.react-flow__edge.active .head, .react-flow__edge.step .head { fill: var(--accent); }
-.react-flow__edge.active .kmark, .react-flow__edge.step .kmark { --c: var(--accent); }
+.react-flow__edge.active .head, .react-flow__edge.step .head { fill: var(--kind-c, var(--accent)); }
+.react-flow__edge.active .kmark, .react-flow__edge.step .kmark { --c: var(--kind-c, var(--accent)); }
 .react-flow__edge.step .react-flow__edge-path { stroke-dasharray: 8 5; }
 /* The other lanes of a branch: where it might have gone, faint and dashed, and not lit. */
 /* A trunk, several lines stacked as one when a pair has more than fit across its shapes (Line.tsx, and its swatch in the key): two hairlines behind its line, on its outer side, and a chip with the number of connections on its middle. They take the line's colour in each state. */
@@ -1573,13 +1602,66 @@ details.payload .code-block, .dot-card .code-block { max-height: 240px; overflow
 
 /* A kind drawn small: the key at the canvas foot, the picker's tiles and the mark beside a connection in a panel. The line and marks use the same colours as on the canvas. */
 .look-swatch { display: block; flex: none; overflow: visible; }
-.look-swatch .look-line { stroke: var(--edge); stroke-width: 1.5; }
+.look-swatch .look-line { stroke: var(--sw-c, var(--edge)); stroke-width: 1.5; }
+.look-swatch .kmark { --c: var(--sw-c, var(--edge)); }
+.look-swatch.kind-request { --sw-c: var(--kind-request); }
+.look-swatch.kind-stream { --sw-c: var(--kind-stream); }
+.look-swatch.kind-publish { --sw-c: var(--kind-publish); }
+.look-swatch.kind-cached { --sw-c: var(--kind-cached); }
+.look-swatch.kind-object { --sw-c: var(--kind-object); }
+.look-swatch.kind-extension { --sw-c: var(--kind-extension); }
 .look-swatch.in-use .look-line { stroke: var(--accent); stroke-width: 2.5; } /* a lane a step plays on, as .react-flow__edge.active draws it */
 .look-swatch.in-use .kmark { --c: var(--accent); }
 .kind-key {
   position: absolute; left: 60px; bottom: 16px; z-index: 4; max-width: min(640px, calc(100% - 76px)); box-sizing: border-box; padding: 7px 12px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--box);
 }
+.kind-key .kind-btn {
+  all: unset; display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; cursor: pointer;
+}
+.kind-key .kind-btn:hover { background: var(--hover); }
+.kind-key .kind-btn[aria-pressed='true'] { background: var(--tint); color: var(--fg); font-weight: 600; }
+.kind-key .kind-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Pair communication overlay: focused view of all connections between two shapes. */
+.pair-backdrop {
+  position: absolute; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: color-mix(in srgb, var(--bg) 68%, transparent); backdrop-filter: blur(2px);
+}
+.pair-card {
+  display: flex; flex-direction: column; width: min(760px, 100%); max-height: min(640px, 100%); box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--box); box-shadow: 0 12px 36px #0004; overflow: hidden;
+}
+.pair-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line);
+}
+.pair-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.pair-body {
+  display: grid; grid-template-columns: 168px minmax(220px, 1fr) 168px; align-items: center; gap: 12px;
+  padding: 20px 18px; overflow: auto;
+}
+.pair-end {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 12px; text-align: center;
+  border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg);
+}
+.pair-end strong { font-size: 14px; overflow-wrap: anywhere; }
+.pair-end .pair-meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.pair-lanes { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pair-row { display: flex; flex-direction: column; gap: 3px; }
+.pair-row-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 6px; font-size: 12.5px; }
+.pair-row-label { font-weight: 500; overflow-wrap: anywhere; }
+.pair-row-kind { flex: none; font-size: 11px; color: var(--muted); }
+.pair-row-sub { padding: 0 6px; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.pair-arrow { width: 100%; height: 20px; display: block; overflow: visible; }
+.pair-arrow .look-line { stroke: var(--sw-c, var(--edge)); stroke-width: 2; }
+.pair-arrow .kmark { --c: var(--sw-c, var(--edge)); }
+.pair-arrow.kind-request { --sw-c: var(--kind-request); }
+.pair-arrow.kind-stream { --sw-c: var(--kind-stream); }
+.pair-arrow.kind-publish { --sw-c: var(--kind-publish); }
+.pair-arrow.kind-cached { --sw-c: var(--kind-cached); }
+.pair-arrow.kind-object { --sw-c: var(--kind-object); }
+.pair-arrow.kind-extension { --sw-c: var(--kind-extension); }
+.pair-foot { padding: 10px 16px; border-top: 1px solid var(--line); background: var(--bg); }
+.panel .visualize-btn { width: 100%; justify-content: center; margin: 0 0 12px; }
 /* With the flow player's strip at the foot, the key sits above it (useCardRoom sets --player-h). */
 .kind-key.above-player { bottom: calc(var(--player-h, 0px) + 16px); }
 .canvas.nav .kind-key { left: calc(var(--nav-w) + 60px); }

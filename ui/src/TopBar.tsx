@@ -46,10 +46,10 @@ function Problems({ problems, onPick }: { problems: Problem[]; onPick: (p: Probl
 }
 
 /** The bar over the canvas: the models, the breadcrumb of levels, the edit buttons, the problems, the line style, search, Mermaid, shortcuts and the Edit switch. */
-export function TopBar({ model, sketch, view, editing, live, readOnly, problems, models, onModels, lines, searching, shortcuts, onJump, onProblem, onShow, onUndo, onRedo, onTidy, onLines, onSearching, onMermaid, onShortcuts, onEdit, run }: {
+export function TopBar({ model, sketch, view, editing, live, readOnly, problems, models, onModels, lines, patterns, showPatternsToggle, searching, shortcuts, onJump, onProblem, onShow, onUndo, onRedo, onTidy, onLines, onPatterns, onSearching, onMermaid, onShortcuts, onEdit, run }: {
   model: Model; sketch?: { of: string }; view: string; editing: boolean; live: boolean; readOnly: boolean; problems: Problem[]; models: ModelList | undefined; onModels: Dispatch<SetStateAction<ModelList | undefined>>
-  lines: LineStyle; searching: boolean; shortcuts: boolean; onJump: (id: string) => void; onProblem: (p: Problem) => void; onShow: (s: Side) => void
-  onUndo: () => void; onRedo: () => void; onTidy: () => void; onLines: (value: string) => void; onSearching: (searching: boolean) => void; onMermaid: () => void
+  lines: LineStyle; patterns?: boolean; showPatternsToggle?: boolean; searching: boolean; shortcuts: boolean; onJump: (id: string) => void; onProblem: (p: Problem) => void; onShow: (s: Side) => void
+  onUndo: () => void; onRedo: () => void; onTidy: () => void; onLines: (value: string) => void; onPatterns?: () => void; onSearching: (searching: boolean) => void; onMermaid: () => void
   onShortcuts: (open: boolean) => void; onEdit: () => void; run: SaveEdit
 }) {
   return (
@@ -81,6 +81,9 @@ export function TopBar({ model, sketch, view, editing, live, readOnly, problems,
       <Problems problems={problems} onPick={onProblem} />
       <Dropdown label="Line style" value={lines} options={LINE_STYLES.map(s => [s, `Lines: ${LINE_NAMES[s]}`])} onChange={onLines}
         title={editing ? 'For everyone (saved in model.yaml)' : 'This screen only'} />
+      {showPatternsToggle && onPatterns && (
+        <button className="toggle" aria-pressed={patterns} title="Colour lines by communication pattern" onClick={onPatterns}><Route size={16} />Patterns</button>
+      )}
       {/* mousedown would blur the open field, closing it, and the click would open it again */}
       <button {...{ [SEARCH_TOGGLE]: '' }} title="Find a shape (Ctrl+K or /)" aria-pressed={searching} onMouseDown={e => searching && e.preventDefault()} onClick={() => onSearching(!searching)}><SearchIcon size={16} />Search</button>
       <button title="Copy this view, or the flow playing, as a Mermaid diagram" onClick={onMermaid}><Copy size={16} />Mermaid</button>

@@ -3,7 +3,8 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent a
 import { ReactFlow } from '@xyflow/react'
 import { typesIn } from '../../src/core/check.ts'
 import type { Problem } from '../../src/core/problem.ts'
-import { getObject, projectName, ROOT } from '../../src/core/model.ts'
+import type { KindId } from '../../src/core/kinds.ts'
+import { getObject, pairMode, projectName, ROOT } from '../../src/core/model.ts'
 import { moveFlow } from '../../src/core/ops.ts'
 import { followsLanding } from '../../src/core/animation.ts'
 import { usesStates } from '../../src/core/states.ts'
@@ -18,6 +19,7 @@ import { Box, Frame } from './Box.tsx'
 import { Camera } from './Camera.tsx'
 import { useCardRoom } from './useCardRoom.ts'
 import { KindKey } from './kinds.tsx'
+import { PairOverlay } from './PairOverlay.tsx'
 import { kindsOnScreen } from './kindkey.ts'
 import { ZoomControls } from './ZoomControls.tsx'
 import { Close, Undo } from './icons.tsx'
@@ -164,6 +166,9 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
   const [focusedLine, setFocusedLine] = useState<string>() // the line keyboard focus is on, so its pair spreads (see focusEdges)
   const [searching, setSearching] = useState(false)
   const [shortcuts, setShortcuts] = useState(false) // the list ? opens
+  const [patterns, setPatterns] = useState(false) // colour lines by communication pattern in general docs
+  const [filterKind, setFilterKind] = useState<KindId>() // kind isolated from the legend
+  const [pairView, setPairView] = useState<{ view: string; from: string; to: string }>() // focused overlay for one pair's connections
   const [tidied, setTidied] = useState(0) // Tidy counts up, so the camera fits the new layout
   const wait = useClickWait()
   const canvas = useRef<HTMLElement>(null)
@@ -237,7 +242,13 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
   }
   const openLevelStable = useLatest(() => openLevelNow?.())
   const openLevel = openLevelNow && openLevelStable
-  const { graph, marksHere, nodes, flowNodes, shapes, edges, spots, sizes } = useCanvasGraph({ model, view, shown, problems, stateMarks, loadTraffic, failMarks, scrubbing, moved, pickedSet, litClass, usedClass, lit, openLevel, animated, still, selectedBox, selectedLine, focusedLine, lines })
+  const separatePairs = pairMode(model) === 'separate'
+  const showPatterns = separatePairs || patterns
+  useEffect(() => {
+    setFilterKind(undefined)
+    setPairView(undefined)
+  }, [view])
+  const { graph, marksHere, nodes, flowNodes, shapes, edges, spots, sizes } = useCanvasGraph({ model, view, shown, problems, stateMarks, loadTraffic, failMarks, scrubbing, moved, pickedSet, litClass, usedClass, lit, openLevel, animated, still, selectedBox, selectedLine, focusedLine, lines, patterns: showPatterns, filterKind })
   const onScreen = useMemo(() => kindsOnScreen(edges), [edges]) // the kinds the lines are drawn as, for the key at the foot
   const { motion, go, goNow, jumpTo, back, zoomInto, openFlow, openLinked, goBack, showFlow } = useNavigation({ model, view, canvas, canOpen, editing, setViewId, playing, setPlaying, stopIndex, setCompare, setSide, show, session, cancelOpen: wait.cancelOpen, unlessDraft, setNotice, closeFailures })
   const events = useCanvasEvents({ model, view, editing, recording, side, chosen, selectedLine, nodes, edges, lines, setFocusedLine, members: graph.members, sizes, session, run, show, setSide, closeDetails, canOpen, zoomInto, hover, wait, parts })
@@ -342,13 +353,13 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
   return (
     <>
       {live && !vscode && <DocTabs name={projectName(model) || fallbackName(modelOfPage(), models?.models)} of={sketchOf?.of} where={sketchOf ? undefined : modelInfo(modelOfPage(), models?.models)?.where} />}
-      <TopBar model={model} sketch={sketchOf} view={view} editing={editing} live={live} readOnly={readOnly} problems={problems} models={models} onModels={setModels} lines={lines} searching={searching} shortcuts={shortcuts} run={run}
+      <TopBar model={model} sketch={sketchOf} view={view} editing={editing} live={live} readOnly={readOnly} problems={problems} models={models} onModels={setModels} lines={lines} patterns={patterns} showPatternsToggle={!separatePairs} searching={searching} shortcuts={shortcuts} run={run}
         onJump={jumpTo} onProblem={jump} onShow={show} onUndo={() => void takeBack()} onRedo={() => void bringBack()}
         onTidy={() => {
           clearMoved()
           setTidied(n => n + 1)
         }}
-        onLines={pickLines} onSearching={setSearching} onMermaid={() => void copyMermaid()} onShortcuts={setShortcuts} onEdit={toggleEdit} />
+        onLines={pickLines} onPatterns={() => setPatterns(p => { if (p) setFilterKind(undefined); return !p })} onSearching={setSearching} onMermaid={() => void copyMermaid()} onShortcuts={setShortcuts} onEdit={toggleEdit} />
       <div className="stage">
         <NavRail tab={nav} flows={totals.flows} shapes={totals.shapes}
           perf={{ runs: Object.keys(runs).length }} failures={{ count: modeCount(model) }} onPick={toggleTab} />
@@ -420,7 +431,7 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
               </LineWidthsContext>
             </LineStyleContext>
           )}
-          {!comparing && <KindKey {...onScreen} underPlayer={flow !== undefined} />}
+          {!comparing && <KindKey {...onScreen} underPlayer={flow !== undefined} picked={filterKind} onPick={setFilterKind} />}
           {!comparing && nodes.length === 0 && (
             <p className="empty">{editing
               ? 'No shapes yet. Press Add to put the first one here.'
@@ -436,6 +447,7 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
             }} />
           )}
           {shortcuts && <Shortcuts editable={live && !readOnly} performance={canPerf} failures onClose={() => setShortcuts(false)} />}
+          {pairView && <PairOverlay model={model} {...pairView} onClose={() => setPairView(undefined)} />}
           {asking && (
             <div className="draft-ask" role="alertdialog" aria-label="Discard the note?" onKeyDown={e => leaveOnEsc(e, () => setAsking(undefined))}>
               <FocusBack fallback={() => canvas.current} />
@@ -463,7 +475,7 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
             </div>
           )}
           <DetailsPanels model={model} view={view} side={side} open={detailsOpen} comparing={comparing !== undefined} editing={editing} recording={recording} problems={problems} codeBase={codeBase} run={run} stateMarks={stateMarks} totals={totals}
-            setSide={setSide} onClose={closeDetails} onDelete={askDelete} onRemove={remove} onFlag={setFlagged} announce={announce} onHover={hover.set} onOpenFlow={openFlow} />
+            setSide={setSide} onClose={closeDetails} onDelete={askDelete} onRemove={remove} onFlag={setFlagged} announce={announce} onHover={hover.set} onOpenFlow={openFlow} onVisualize={setPairView} />
           {runsOpen && (
             <NavPanel tabs={<NavTitle title="Performance" />} onClose={() => setTab(undefined)}>
               <RunLinks model={model} runs={runs} linkOff={noteOff(live, readOnly)} picking={linkingRun} onPicking={setLinkingRun} onLink={linkRun} />

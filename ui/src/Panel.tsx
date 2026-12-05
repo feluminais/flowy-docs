@@ -242,7 +242,7 @@ export function ObjectPanel({ model, id, editing, problems, codeBase, state, run
  * The connections one line stands for (a zoomed-out line can merge several), each with its label. A view draws one line between two shapes,
  * so when connections run both ways they are listed under one heading per way.
  */
-export function LinePanel({ model, view, from, to, strand, editing, problems, run, onClose, onDelete, onHover, focusLabel }: Common & { onDelete: Delete; onHover?: (line?: string) => void; view: string; from: string; to: string; strand?: string; editing: boolean; problems: Problem[]; focusLabel?: number }) {
+export function LinePanel({ model, view, from, to, strand, editing, problems, run, onClose, onDelete, onHover, onVisualize, focusLabel }: Common & { onDelete: Delete; onHover?: (line?: string) => void; onVisualize?: () => void; view: string; from: string; to: string; strand?: string; editing: boolean; problems: Problem[]; focusLabel?: number }) {
   // A payload made from a name in the picker, until its first About saves it (see NewPayload): which connection, and its name.
   const [fresh, setFresh] = useState<{ index: number; name: string }>()
   const lines = connectionsOf(model, view, from, to)
@@ -331,6 +331,9 @@ export function LinePanel({ model, view, from, to, strand, editing, problems, ru
         })}
       </header>
       <h2 className="visually-hidden">{nameOf(model, a)} {both ? '↔' : '→'} {nameOf(model, b)}</h2>
+      {onVisualize && (
+        <button type="button" className="visualize-btn" onClick={onVisualize}><Route size={15} />Visualize communication</button>
+      )}
       {both ? (
         <>
           <Section icon={ArrowRight} title={`${nameOf(model, from)} → ${nameOf(model, to)}`} count={ahead.length} />

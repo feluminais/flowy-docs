@@ -48,6 +48,12 @@
           <SolidColorBrush x:Key="StoreBrush" Color="#d4537e" />
           <SolidColorBrush x:Key="ComponentBrush" Color="#d85a30" />
           <SolidColorBrush x:Key="ExternalBrush" Color="#888780" />
+          <SolidColorBrush x:Key="KindRequestBrush" Color="#2563eb" />
+          <SolidColorBrush x:Key="KindStreamBrush" Color="#0284c7" />
+          <SolidColorBrush x:Key="KindPublishBrush" Color="#0d9488" />
+          <SolidColorBrush x:Key="KindCachedBrush" Color="#b45309" />
+          <SolidColorBrush x:Key="KindObjectBrush" Color="#7c3aed" />
+          <SolidColorBrush x:Key="KindExtensionBrush" Color="#be185d" />
           <SolidColorBrush x:Key="ActorTileBrush" Color="#7f77dd" Opacity="0.18" />
           <SolidColorBrush x:Key="SystemTileBrush" Color="#378add" Opacity="0.18" />
           <SolidColorBrush x:Key="AppTileBrush" Color="#1d9e75" Opacity="0.18" />
@@ -114,6 +120,12 @@
           <SolidColorBrush x:Key="StoreBrush" Color="#ed93b1" />
           <SolidColorBrush x:Key="ComponentBrush" Color="#f0997b" />
           <SolidColorBrush x:Key="ExternalBrush" Color="#b4b2a9" />
+          <SolidColorBrush x:Key="KindRequestBrush" Color="#60a5fa" />
+          <SolidColorBrush x:Key="KindStreamBrush" Color="#38bdf8" />
+          <SolidColorBrush x:Key="KindPublishBrush" Color="#2dd4bf" />
+          <SolidColorBrush x:Key="KindCachedBrush" Color="#fbbf24" />
+          <SolidColorBrush x:Key="KindObjectBrush" Color="#a78bfa" />
+          <SolidColorBrush x:Key="KindExtensionBrush" Color="#f472b6" />
           <SolidColorBrush x:Key="ActorTileBrush" Color="#afa9ec" Opacity="0.18" />
           <SolidColorBrush x:Key="SystemTileBrush" Color="#85b7eb" Opacity="0.18" />
           <SolidColorBrush x:Key="AppTileBrush" Color="#5dcaa5" Opacity="0.18" />

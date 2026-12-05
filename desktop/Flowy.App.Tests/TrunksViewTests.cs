@@ -184,7 +184,7 @@ public class TrunksViewTests
     public void The_key_has_stacked_lines_where_a_trunk_is_drawn_and_a_lane_in_use_where_a_step_plays_among_lanes()
     {
         Assert.Equal(["Stacked lines"], KindKeyView.Words([], true, stacked: true));
-        Assert.Equal(["Request and reply", "Plain line", "Stacked lines", "In use"], KindKeyView.Words(["request"], true, true, true));
+        Assert.Equal(["Request and reply", "Stacked lines", "In use"], KindKeyView.Words(["request"], true, true, true));
         Assert.Equal(["In use"], KindKeyView.Words([], false, inUse: true));
         Assert.Empty(KindKeyView.Words([], true)); // a plain line alone is no key
         Assert.Null(KindKeyView.Of([], true));

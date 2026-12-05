@@ -19,6 +19,7 @@ internal sealed class TopBar : Border
     private readonly Button _ownerButton = new() { Classes = { "crumb" } };
     private readonly StackPanel _crumbs = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox _linePicker = new();
+    private readonly Button _patternsButton = new();
     private readonly ComboBox _modelPicker = new() { IsVisible = false }; // the repo's other models; only there when it has several
     private readonly Button _searchButton = new();
     private readonly Button _helpButton = new();
@@ -49,6 +50,8 @@ internal sealed class TopBar : Border
 
     /// <summary>A line style was picked: "straight", "curved" or "angled".</summary>
     public event Action<string>? LinesChosen;
+
+    public event Action? PatternsClicked;
 
     public event Action? SearchClicked;
 
@@ -115,6 +118,8 @@ internal sealed class TopBar : Border
         Chrome.Fill(_searchButton, Icons.Search, "Search");
         ToolTip.SetTip(_searchButton, "Find a shape (Ctrl+K or /)");
         _searchButton.Click += (_, _) => SearchClicked?.Invoke();
+        Make(_patternsButton, Icons.Route, "Patterns", "Patterns", "Colour lines by communication pattern", () => PatternsClicked?.Invoke());
+        _patternsButton.IsVisible = false;
         _helpButton.Classes.Add("tool");
         Chrome.Fill(_helpButton, Icons.Keyboard, null, "Keyboard shortcuts");
         ToolTip.SetTip(_helpButton, "Keyboard shortcuts (?)");
@@ -146,7 +151,7 @@ internal sealed class TopBar : Border
         Grid.SetColumn(crumbs, 2);
         Grid.SetColumn(_editTools, 3);
         var left = _left = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], VerticalAlignment = VerticalAlignment.Center, ClipToBounds = true, Children = { _modelPicker, crumbs, _editTools } };
-        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right, Children = { _problemsButton, _linePicker, _searchButton, _helpButton, _editButton } };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right, Children = { _problemsButton, _linePicker, _patternsButton, _searchButton, _helpButton, _editButton } };
         Grid.SetColumn(right, 1);
         return new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], Children = { left, right } };
     }
@@ -247,6 +252,14 @@ internal sealed class TopBar : Border
             flyout.Content = new ScrollViewer { Content = list, MaxHeight = 420 };
         };
         _problemsButton.Flyout = flyout;
+    }
+
+    /// <summary>The Patterns toggle: shown on general docs (hidden in sketches where lines already separate by kind).</summary>
+    internal void ShowPatterns(bool visible, bool on)
+    {
+        _patternsButton.IsVisible = visible;
+        if (on) _patternsButton.Classes.Add("pressed");
+        else _patternsButton.Classes.Remove("pressed");
     }
 
     /// <summary>What the bar shows for edit mode: the tools while editing, the switch pressed, and Undo and Redo when there is something to take back or do again.</summary>

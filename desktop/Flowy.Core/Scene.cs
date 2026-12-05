@@ -52,6 +52,8 @@ public enum EdgeFlags
 /// </summary>
 public sealed record SceneEdge(string Id, string From, string To, string? Label, EdgeFlags Flags, bool Selected, bool Both = false, LineLook? Look = null)
 {
+    public string? Kind { get; init; }
+
     public string? Pair { get; init; }
 
     public LaneSlot? Slot { get; init; }
@@ -90,7 +92,7 @@ public static class SceneBuilder
     private const double Gap = 30;
 
     /// <summary>A line before the focus has been put on it: what the model and the flow make of it.</summary>
-    private sealed record Drawn(string Id, string From, string To, string? Label, EdgeFlags Flags, bool Both, LineLook? Look, string? Pair = null, LaneSlot? Slot = null, int Lanes = 1, Trunk? Trunk = null)
+    private sealed record Drawn(string Id, string From, string To, string? Label, EdgeFlags Flags, bool Both, LineLook? Look, string? Pair = null, LaneSlot? Slot = null, int Lanes = 1, Trunk? Trunk = null, string? Kind = null)
     {
         public string PairId => Pair ?? Id;
 
@@ -257,7 +259,7 @@ public static class SceneBuilder
                 if (dimming) flags |= lit ? EdgeFlags.Active : faintStrands.Contains(s.Id) ? EdgeFlags.Lane : litPairs.Contains(s.Pair) ? EdgeFlags.Kin : EdgeFlags.Dim;
                 if (lit && several) flags |= EdgeFlags.Several;
                 if (s.Connections.Any(badConnections.Contains)) flags |= EdgeFlags.Problem;
-                lines.Add(new Drawn(s.Id, s.From, s.To, s.Label == "" ? null : s.Label, flags, false, s.Look, s.Pair, slots[s.Id], shown[s.Pair], s.Trunk));
+                lines.Add(new Drawn(s.Id, s.From, s.To, s.Label == "" ? null : s.Label, flags, false, s.Look, s.Pair, slots[s.Id], shown[s.Pair], s.Trunk, s.Kind));
             }
         }
         else
@@ -267,7 +269,7 @@ public static class SceneBuilder
                 var flags = EdgeFlags.None;
                 if (dimming) flags |= IsLit(e.From, e.To) ? EdgeFlags.Active : IsFaint(e.From, e.To) ? EdgeFlags.Lane : EdgeFlags.Dim;
                 if (badLines.Contains(LineId(e.From, e.To))) flags |= EdgeFlags.Problem;
-                lines.Add(new Drawn(LineId(e.From, e.To), e.From, e.To, e.Label == "" ? null : e.Label, flags, e.Both, e.Look));
+                lines.Add(new Drawn(LineId(e.From, e.To), e.From, e.To, e.Label == "" ? null : e.Label, flags, e.Both, e.Look, Kind: e.Kind));
             }
         }
         // A one-box step lights its box, no line. A step with no line it can ride gets a dashed line, and so does a faint one.
@@ -302,6 +304,7 @@ public static class SceneBuilder
             if (hovered) flags |= EdgeFlags.Hover;
             return new SceneEdge(e.Id, e.From, e.To, shown ? e.Label : null, flags, e.Id == focus.Line || e.Stands(focus.Line) || (e.Pair is not null && focus.Line == pair), e.Both, e.Look)
             {
+                Kind = e.Kind,
                 Pair = e.Pair,
                 Slot = e.Slot,
                 Lanes = e.Lanes,

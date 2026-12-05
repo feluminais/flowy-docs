@@ -171,7 +171,7 @@ export function toGraph(model: Model, view: string, playing?: Playing, problems:
       ...(several ? { interactionWidth: HIT_WIDTH } : {}),
       // `pair` is the id of the pair's one merged line, which everything about a pair (traffic, failure marks, a compared flow) keeps using; `slot` is the place among the lanes. `lanes` is
       // how many lines are drawn for the pair. A trunk says what it holds (`trunk`: how many connections, and the ids of its lines, which a pointer on one of them lights it by).
-      data: { pair: s.pair, lanes: shown.get(s.pair), slot: slots!.get(s.id), ...(s.look ? { look: s.look } : {}), ...(s.trunk ? { trunk: s.trunk } : {}) },
+      data: { pair: s.pair, lanes: shown.get(s.pair), slot: slots!.get(s.id), ...(s.kind ? { kind: s.kind } : {}), ...(s.look ? { look: s.look } : {}), ...(s.trunk ? { trunk: s.trunk } : {}) },
       // How much a line stays: the line a step rides (`active`) over a line of the flow's other branches (`lane`, 0.55), over the other lines of the pair a step rides (`kin`, 0.35), over the rest (`dim`, 0.15).
       // A lit line with neighbours is `several`, which has its own floor when its step times out.
       className: classes(dimming && (lit ? 'active' : faintStrands.has(s.id) ? 'lane' : litPairs.has(s.pair) ? 'kin' : 'dim'), lit && several && 'several', s.connections.some(i => badConnections.has(i)) && 'problem'),
@@ -187,7 +187,7 @@ export function toGraph(model: Model, view: string, playing?: Playing, problems:
       label: e.label || undefined,
       ariaLabel: lineName(model, e.from, e.to, e.label, e.both, e.kind),
       // Connections both ways: an arrowhead at each end. A look (see mergedLook): the line's pattern and marks. Line draws both.
-      ...(e.both || e.look ? { data: { ...(e.both ? { both: true } : {}), ...(e.look ? { look: e.look } : {}) } } : {}),
+      ...(e.both || e.look || e.kind ? { data: { ...(e.both ? { both: true } : {}), ...(e.kind ? { kind: e.kind } : {}), ...(e.look ? { look: e.look } : {}) } } : {}),
       className: classes(dimming && (lit ? 'active' : isFaint(e.from, e.to) ? 'lane' : 'dim'), badLines.has(lineKey(e.from, e.to)) && 'problem'),
       ...(lit ? litLine : {}),
     }

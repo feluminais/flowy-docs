@@ -1,6 +1,6 @@
 # Connection kinds
 
-A kind sets the pattern of a line and the mark at each end. Colour stays the line's state, and width stays traffic in a Performance run. A word that is no kind draws plain.
+A kind sets the colour, pattern and end marks of a line when Patterns is on, in a sketch, on the active step of a flow, or in the Visualize communication overlay. Width stays traffic in a Performance run, and selection, hover, problem and failure states override the colour. A word that is no kind draws plain.
 
 ```yaml
 - { from: ui, to: management, label: reads radio settings, kind: request }

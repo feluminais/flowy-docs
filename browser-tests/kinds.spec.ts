@@ -36,15 +36,20 @@ const key = (page: Page) => page.locator('.kind-key')
 const edge = (page: Page, id: string) => page.locator(`.react-flow__edge[data-id="${id}"]`)
 const header = (page: Page) => page.locator('.panel .hero.ends .look-swatch')
 
-test('the key lists the kinds on the canvas in the order of the list, with the plain line last, each beside a drawing of it', async ({ page }) => {
+test('the key lists the kinds on the canvas when Patterns is on, without Plain line, and clicking a kind isolates it', async ({ page }) => {
   const s = await serve()
   try {
     await page.goto(`${s.url}#shop`)
+    await expect(key(page)).toBeHidden()
+    await page.getByRole('button', { name: 'Patterns', exact: true }).click()
     await expect(key(page)).toBeVisible()
-    await expect(key(page).locator('li')).toHaveText(['Request and reply', 'Request then stream', 'Publish and subscribe', 'Extension point', 'Plain line'])
-    await expect(key(page).locator('svg.look-swatch')).toHaveCount(5)
+    await expect(key(page).locator('li')).toHaveText(['Request and reply', 'Request then stream', 'Publish and subscribe', 'Extension point'])
+    await expect(key(page).locator('svg.look-swatch')).toHaveCount(4)
     await expect(key(page).locator('svg.look-swatch').first()).toHaveAttribute('aria-hidden', 'true')
+    await expect(key(page)).not.toContainText('Plain line')
     await expect(key(page)).not.toContainText('Cached publish') // a kind nothing on the canvas has is not in it
+    await key(page).getByRole('button', { name: 'Request and reply' }).click()
+    await expect(key(page).getByRole('button', { name: 'Request and reply' })).toHaveAttribute('aria-pressed', 'true')
   } finally {
     await s.close()
   }
@@ -86,6 +91,7 @@ test('editing, the tiles are the plain line and the six kinds, the connection\'s
   const s = await serve()
   try {
     await page.goto(`${s.url}#shop`)
+    await page.getByRole('button', { name: 'Patterns', exact: true }).click()
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
     await edge(page, 'api db').click({ force: true })
     const tiles = page.locator('.panel').getByRole('radiogroup', { name: 'Kind' }).first().getByRole('radio')
