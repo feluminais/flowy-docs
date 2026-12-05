@@ -18,6 +18,17 @@ public static class States
         ["running"] = "Running", ["starting"] = "Starting", ["stopping"] = "Stopping", ["stopped"] = "Stopped", ["restarting"] = "Restarting", ["degraded"] = "Degraded",
     };
 
+    /// <summary>Plain-English hover explanation for each state, matching <c>STATE_TIPS</c> in src/core/states.ts.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Tips = new Dictionary<string, string>
+    {
+        ["running"] = "Up and serving",
+        ["starting"] = "Coming up, not ready yet",
+        ["stopping"] = "Draining or shutting down",
+        ["stopped"] = "Off and not serving",
+        ["restarting"] = "Going down and coming back up",
+        ["degraded"] = "Up, but slow, partially failing, or on fallback",
+    };
+
     public static bool IsName(object? v) => v is string s && Names.Contains(s);
 
     /// <summary>Whether a flow says anything about states, in its start or in any step. A flow that does not folds to nothing and draws nothing.</summary>

@@ -427,4 +427,82 @@ public class PlayerSizeTests
         Assert.True(bottom <= next.TranslatePoint(new Point(0, 0), reader.Card)!.Value.Y, "the bar is over the buttons");
         Assert.DoesNotContain("Next", Words(next)); // its name stays for a screen reader
     }
+
+    [AvaloniaFact]
+    public void Flow_source_starts_collapsed_and_expands_increasing_minimum_height()
+    {
+        using var temp = new TempFolder();
+        var dir = Path.Combine(temp.Path, "flowy");
+        Directory.CreateDirectory(Path.Combine(dir, "flows"));
+        File.WriteAllText(Path.Combine(dir, "model.yaml"), Source);
+        File.WriteAllText(Path.Combine(dir, "flows", "with-code.yaml"), """
+            name: With code
+            view: shop
+            code:
+              - src/a.ts
+              - src/b.ts
+              - src/c.ts
+            steps:
+              - { from: app, text: Opens }
+              - { from: api, to: app, text: Answers }
+            """);
+        var reader = new ReaderView();
+        var window = new Window { Width = 1200, Height = 800, Content = reader };
+        window.Show();
+        reader.Load(FolderLoader.Load(dir), dir);
+        reader.GoTo("shop");
+        reader.Play("with-code", 0);
+        Settle(window);
+
+        var toggle = Named(reader.Card, "Flow source")!;
+        Assert.Equal("Collapsed", AutomationProperties.GetItemStatus(toggle));
+        Assert.DoesNotContain("src/a.ts", Words(reader.Card));
+
+        var collapsedMin = reader.Card.MinPlayerHeight(true, false);
+        var expandedMin = reader.Card.MinPlayerHeight(true, true);
+        Assert.True(expandedMin > collapsedMin + 50);
+
+        reader.Card.ResizeTo(collapsedMin);
+        Settle(window);
+        var smallHeight = reader.Card.Bounds.Height;
+
+        Click(reader.Card, "Flow source");
+        Settle(window);
+        Assert.Equal("Expanded", AutomationProperties.GetItemStatus(Named(reader.Card, "Flow source")!));
+        Assert.Contains("src/a.ts", Words(reader.Card));
+        Assert.True(reader.Card.Bounds.Height >= expandedMin - 1, $"expanded height {reader.Card.Bounds.Height} should be at least {expandedMin}");
+        Assert.True(reader.Card.Bounds.Height > smallHeight + 40);
+    }
+
+    [AvaloniaFact]
+    public void Resizing_persists_within_the_flow_and_resets_when_reopened()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        reader.Play("checkout", 0);
+        Settle(window);
+        var defaultHeight = Math.Round(reader.Card.Bounds.Height);
+
+        reader.Card.ResizeTo(340);
+        Settle(window);
+        Assert.InRange(reader.Card.Bounds.Height, 338, 342);
+
+        reader.Play("checkout", 2);
+        Settle(window);
+        Assert.InRange(reader.Card.Bounds.Height, 338, 342);
+
+        reader.Play("retry", 0);
+        Settle(window);
+        Assert.InRange(reader.Card.Bounds.Height, defaultHeight - 2, defaultHeight + 2);
+    }
+
+    [AvaloniaFact]
+    public void State_key_items_have_hover_explanations()
+    {
+        var key = StateKey.Of([new StateMark("degraded", false), new StateMark("degraded", true, "Checkout")])!;
+        var cells = key.GetVisualDescendants().OfType<StackPanel>().Where(p => ToolTip.GetTip(p) is string).ToList();
+        var tips = cells.Select(c => ToolTip.GetTip(c) as string).ToList();
+        Assert.Contains(States.Tips["degraded"], tips);
+        Assert.Contains(tips, t => t is not null && t.Contains("Checkout inside:", StringComparison.Ordinal));
+    }
 }

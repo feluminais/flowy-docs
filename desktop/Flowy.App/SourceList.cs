@@ -78,18 +78,60 @@ internal sealed class SourceList : StackPanel
     private readonly StackPanel _rows = new() { Spacing = 0 };
     private SourceOpener? _opener;
 
-    private SourceList(List<CodeRef> paths, string title, bool bare)
+    private SourceList(List<CodeRef> paths, string title, bool bare, bool collapsible, bool expanded, Action<bool>? onToggle)
     {
         _paths = paths;
-        Spacing = 6;
-        if (!bare) Children.Add(Chrome.Section(Icons.Folder, title, paths.Count));
-        Children.Add(_rows);
+        Spacing = collapsible ? 4 : 6;
+        if (collapsible)
+        {
+            var chevron = Icons.Make(expanded ? Icons.ChevronDown : Icons.ChevronRight, "sectionicon", 13);
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(chevron);
+            row.Children.Add(Icons.Make(Icons.Folder, "sectionicon", 14));
+            row.Children.Add(new TextBlock { Text = title.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeight.SemiBold, LetterSpacing = 1, VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } });
+            row.Children.Add(new Border { Classes = { "count" }, Child = new TextBlock { Text = paths.Count.ToString(), FontSize = 11, VerticalAlignment = VerticalAlignment.Center } });
+            var hairline = new Border { Classes = { "hairline" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+            var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)], Children = { row, hairline } };
+            Grid.SetColumn(hairline, 1);
+            var toggle = new Button
+            {
+                Content = grid,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(0, 4),
+            };
+            toggle.Classes.Add("sourcehead");
+            AutomationProperties.SetName(toggle, title);
+            AutomationProperties.SetItemStatus(toggle, expanded ? "Expanded" : "Collapsed");
+            toggle.Click += (_, _) => onToggle?.Invoke(!expanded);
+            Children.Add(toggle);
+            if (expanded)
+            {
+                var scroll = new ScrollViewer
+                {
+                    Content = _rows,
+                    MinHeight = 72,
+                    MaxHeight = 140,
+                    HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                };
+                Children.Add(scroll);
+            }
+        }
+        else
+        {
+            if (!bare) Children.Add(Chrome.Section(Icons.Folder, title, paths.Count));
+            Children.Add(_rows);
+        }
         AutomationProperties.SetName(this, title);
         Build();
     }
 
     /// <summary>The list for a <c>code</c> list as the file held it, or null when it holds no path. <paramref name="bare"/> leaves the heading out (under a step, which already says what it is).</summary>
-    public static Control? Of(object? code, string title = Words.Title, bool bare = false) => CodeRefs.Of(code) is { Count: > 0 } paths ? new SourceList(paths, title, bare) : null;
+    public static Control? Of(object? code, string title = Words.Title, bool bare = false) => CodeRefs.Of(code) is { Count: > 0 } paths ? new SourceList(paths, title, bare, false, true, null) : null;
+
+    /// <summary>A collapsible source list (for Flow source in the player): collapsed by default, with a scrollable file list when expanded.</summary>
+    public static Control? Collapsible(object? code, string title, bool expanded, Action<bool> onToggle) =>
+        CodeRefs.Of(code) is { Count: > 0 } paths ? new SourceList(paths, title, false, true, expanded, onToggle) : null;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {

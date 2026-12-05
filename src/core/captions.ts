@@ -22,7 +22,7 @@ export type LegendRow = { kind: GroupKind | null; title: string; text: string }
 
 export const LEGEND: LegendRow[] = [
   { kind: 'repeat', title: 'Repeat', text: 'The same steps again. A solid line is a set number of times, a dashed one can stop sooner. The chip says how many times, or what stops it.' },
-  { kind: 'branch', title: 'Branch', text: 'Only one lane happens. The box holds the lane you are in, and its chip lists every lane. The lanes you are not in are dashed on the canvas.' },
+  { kind: 'branch', title: 'Branch', text: 'Only one flow path happens. Click the path on the bar to choose another. Paths you are not in are dashed on the canvas.' },
   { kind: 'parallel', title: 'Same time', text: "Lanes that run together. Each stop lights the next step of every lane." },
   { kind: null, title: 'The bar', text: 'One cell for each stop. A box holds the stops of each group, and the line under it says what the group is. Point at one for more.' },
   { kind: null, title: 'The label on a line', text: 'How often a repeat runs, or which lane of a same-time group the step is in.' },
@@ -105,7 +105,7 @@ export function progressOf(flow: Flow, stops: Stop[]): Progress {
       brackets.push({
         kind: 'branch', from: start, to: start + longest - 1,
         text: '',
-        title: lanes > 1 ? 'Alternatives: only one of these lanes happens' : only === '' ? 'Happens only sometimes' : `Happens only if: ${only}`,
+        title: lanes > 1 ? 'Flow paths: only one happens' : only === '' ? 'Happens only sometimes' : `Happens only if: ${only}`,
         lanes: s.laneLabels ?? [], maybe: false,
       })
       col = start + longest

@@ -34,6 +34,7 @@ public class StatesTests
         var expected = Expected();
         Assert.Equal(JsonDump.Pretty(expected["names"]), JsonDump.Pretty(new JsonArray(States.Names.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray())));
         Assert.Equal(JsonDump.Pretty(expected["labels"]), JsonDump.Pretty(new JsonArray(States.Names.Select(n => (JsonNode?)JsonValue.Create(States.Labels[n])).ToArray())));
+        Assert.Equal(JsonDump.Pretty(expected["tips"]), JsonDump.Pretty(new JsonArray(States.Names.Select(n => (JsonNode?)JsonValue.Create(States.Tips[n])).ToArray())));
         Assert.True(States.IsName("stopped"));
         foreach (var v in new object?[] { "Stopped", "stop", "", null, 3, new List<object?> { "stopped" } }) Assert.False(States.IsName(v), v?.ToString());
     }

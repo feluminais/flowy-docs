@@ -59,7 +59,7 @@ test('the progress bar has a column for each stop, the lanes of a branch on rows
     ],
     brackets: [
       { kind: 'repeat', from: 0, to: 1, text: '×3', title: 'Repeats 3 times', lanes: [], maybe: false },
-      { kind: 'branch', from: 2, to: 3, text: '', title: 'Alternatives: only one of these lanes happens', lanes: ['Card accepted', 'Card declined'], maybe: false },
+      { kind: 'branch', from: 2, to: 3, text: '', title: 'Flow paths: only one happens', lanes: ['Card accepted', 'Card declined'], maybe: false },
       { kind: 'parallel', from: 4, to: 4, text: 'same time', title: 'The lanes happen at the same time: each stop shows the next step of every lane', lanes: [], maybe: false },
     ],
   })
@@ -116,8 +116,8 @@ test('laneRows gives each lane of a branch its steps, its first stop and whether
   assert.deepEqual(laneRows(progress, branch, stops.length - 1).map(r => r.state), ['done', 'done'])
 })
 
-test('the legend says the box holds the lane you are in and its chip lists every lane', () => {
+test('the legend says only one flow path happens and the path on the bar opens the list', () => {
   const text = (title: string) => LEGEND.find(r => r.title === title)?.text
-  assert.equal(text('Branch'), 'Only one lane happens. The box holds the lane you are in, and its chip lists every lane. The lanes you are not in are dashed on the canvas.')
+  assert.equal(text('Branch'), 'Only one flow path happens. Click the path on the bar to choose another. Paths you are not in are dashed on the canvas.')
   assert.equal(text('The bar'), 'One cell for each stop. A box holds the stops of each group, and the line under it says what the group is. Point at one for more.')
 })

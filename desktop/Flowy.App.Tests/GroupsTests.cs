@@ -204,18 +204,18 @@ public class GroupsTests
     }
 
     [AvaloniaFact]
-    public void A_branch_is_one_box_with_the_lane_shown_and_a_chip_that_names_it()
+    public void A_branch_is_one_box_with_the_path_shown_and_a_bar_button_to_pick_paths()
     {
         var (_, reader) = Open("1");
-        reader.Play("ok", 4); // the lone step of the second lane
+        reader.Play("ok", 4); // the lone step of the second path
         Assert.Empty(Borders(reader, "tab"));
         Assert.DoesNotContain("One of 2", Words(reader));
-        var chip = Named(reader, "Lanes")!;
-        Assert.Contains("Card declined", chip.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
-        Assert.Contains("2 of 2", chip.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
-        // The bar draws the branch as a box with the cells of the lane shown, and a dot for each lane: the first played, the second on show.
+        Assert.Contains("Card declined", Words(reader));
+        var pick = Named(reader, "Flow paths")!;
+        Assert.Contains("Path 2 of 2", pick.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
+        // The bar draws the branch as a box with the cells of the path shown and no tiny half-dots.
         Assert.Equal(3, Boxes(reader).Count);
-        Assert.Equal(["done", "on"], Borders(reader, "lanedot").Select(d => d.Classes.Contains("done") ? "done" : d.Classes.Contains("on") ? "on" : "next").ToList());
+        Assert.Empty(Borders(reader, "lanedot"));
         Assert.DoesNotContain(reader.Card.Laid().GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(), p => p.Classes.Contains("elbow"));
     }
 

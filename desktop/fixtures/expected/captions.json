@@ -8,7 +8,7 @@
     {
       "kind": "branch",
       "title": "Branch",
-      "text": "Only one lane happens. The box holds the lane you are in, and its chip lists every lane. The lanes you are not in are dashed on the canvas."
+      "text": "Only one flow path happens. Click the path on the bar to choose another. Paths you are not in are dashed on the canvas."
     },
     {
       "kind": "parallel",
@@ -463,7 +463,7 @@
             "from": 9,
             "to": 9,
             "text": "",
-            "title": "Alternatives: only one of these lanes happens",
+            "title": "Flow paths: only one happens",
             "lanes": [
               "",
               "A",
@@ -1465,7 +1465,7 @@
             "from": 2,
             "to": 3,
             "text": "",
-            "title": "Alternatives: only one of these lanes happens",
+            "title": "Flow paths: only one happens",
             "lanes": [
               "Card accepted",
               "Card declined"

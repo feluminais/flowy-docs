@@ -1,6 +1,7 @@
 import { animationOf, channelLine, outcomeLine } from '../../src/core/animation.ts'
-import { captionOf, laneRows, LEGEND } from '../../src/core/captions.ts'
+import { laneRows, LEGEND } from '../../src/core/captions.ts'
 import type { Caption, LaneRow, Progress } from '../../src/core/captions.ts'
+import { codeRefsOf } from '../../src/core/code.ts'
 import type { Change } from '../../src/core/flowdiff.ts'
 import type { Flow, Model } from '../../src/core/model.ts'
 import type { GroupKind, Stop } from '../../src/core/structure.ts'
@@ -11,12 +12,10 @@ import { SourceList } from './Source.tsx'
 import { stepPayload, stepReply } from '../../src/core/payloads.ts'
 import { CHANGE_NAMES, changeOfStop } from './compare.ts'
 import type { ChannelKind } from '../../src/core/animation.ts'
-import { marksOf, statesAt } from '../../src/core/states.ts'
 import type { StateMark } from '../../src/core/states.ts'
-import { channelsAt, kindsOf } from '../../src/core/channels.ts'
 import { Chip } from './Chrome.tsx'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { SPEEDS } from './clock.ts'
 import type { PlayerClock, Speed } from './clock.ts'
 import type { ReactNode } from 'react'
@@ -24,7 +23,7 @@ import { ArrowLeft, StepBack, StepForward, ArrowsSplit, ChevronDown, ChevronUp, 
 import { ChannelKey } from './Channels.tsx'
 import { StateKey } from './states.tsx'
 import { usePref } from './store.ts'
-import { LaneChip } from './LaneList.tsx'
+import { PathList } from './LaneList.tsx'
 
 /** The icon of a kind of group, in the chip, the bracket and the mark on the canvas. */
 export const KIND_ICON = { repeat: Repeat, branch: GitFork, parallel: ArrowsSplit } as const satisfies Record<GroupKind, unknown>
@@ -135,21 +134,32 @@ function useFill(bar: React.RefObject<HTMLDivElement | null>, clock: PlayerClock
   }, [clock, stop])
 }
 
-/** The most lanes a branch's box draws a dot for; past that its words say how many. */
-const MOST_DOTS = 8
-
-/** What a branch's box says: the lane on show of how many, how many lanes outside it, or "Only if" for a branch of one lane. */
+/** What a branch's box says: which flow path is on show, how many flow paths outside it, or "Only if" for a branch of one path. */
 const branchWords = (rows: LaneRow[]): string => {
   const on = rows.findIndex(r => r.state === 'on')
-  return rows.length <= 1 ? 'Only if' : on >= 0 ? `${on + 1} of ${rows.length}` : `${rows.length} lanes`
+  return rows.length <= 1 ? 'Only if' : on >= 0 ? `Path ${on + 1} of ${rows.length}` : `${rows.length} paths`
+}
+
+const DEFAULT_HEIGHT = 230
+const MIN_BODY_HEIGHT = 56
+const COLLAPSED_SOURCE_HEIGHT = 30
+const EXPANDED_SOURCE_MIN_HEIGHT = 104
+
+function minPlayerHeight(hasSource: boolean, sourceOpen: boolean, narrow: boolean): number {
+  const chrome = narrow ? 124 : 96
+  const source = hasSource ? (sourceOpen ? EXPANDED_SOURCE_MIN_HEIGHT : COLLAPSED_SOURCE_HEIGHT) : 0
+  return chrome + MIN_BODY_HEIGHT + source
 }
 
 /**
  * How far a flow has got: a cell for each stop, filled up to the stop shown. A repeat or parallel group is boxed, with the line that says
- * what it is at the foot of the box, and a box with an `until` is dashed (it may stop before its last time). A branch is a box too, however many
- * lanes it has: the cells of the lane on show, which of how many it is, and a dot for each lane (see laneRows); an "only if" is dashed. In a comparison, a cell takes the colour of what differs at its stop (`changes`, by file step number).
+ * what it is at the foot of the box, and a box with an `until` is dashed (it may stop before its last time). A branch with multiple paths
+ * puts a clickable path selector right under its cells. In a comparison, a cell takes the colour of what differs at its stop (`changes`, by file step number).
  */
-function Bar({ progress, now, stops, changes, clock, scrub }: { progress: Progress; now: number; stops: Stop[]; changes?: Record<number, Change>; clock: PlayerClock; scrub: Scrub }) {
+function Bar({ progress, now, stops, changes, clock, scrub, openBranch, onToggleBranch }: {
+  progress: Progress; now: number; stops: Stop[]; changes?: Record<number, Change>; clock: PlayerClock; scrub: Scrub
+  openBranch: number | null; onToggleBranch: (group: number) => void
+}) {
   const bar = useRef<HTMLDivElement>(null)
   useFill(bar, clock, now)
   const dragging = useRef(false)
@@ -215,17 +225,28 @@ function Bar({ progress, now, stops, changes, clock, scrub }: { progress: Progre
         const span = b.to - b.from + 1
         const mine = inGroup.get(part.group) ?? []
         if (b.kind === 'branch') {
-          // One box, however many lanes: the cells of the lane on show (the first lane outside the branch), and its words and a dot for each lane.
+          // One box, however many flow paths: the cells of the path on show (or first outside the branch), and a clickable path selector under it.
           const rows = laneRows(progress, part.group, now)
           const row = here?.group === part.group ? here.row : 0
           const shown = mine.filter(c => c.row === row)
+          const multi = rows.length > 1
           return (
-            <div key={part.at} className={`stretch grp branch${rows.length <= 1 ? ' maybe' : ''}`} style={{ flex: span }} title={b.title}>
+            <div key={part.at} className={`stretch grp branch${!multi ? ' maybe' : ''}`} style={{ flex: span }} title={multi ? undefined : b.title}>
               <div className="runs" style={{ gridTemplateColumns: `repeat(${span}, 1fr)`, gridTemplateRows: '4px' }}>{shown.map(c => cell(c, 1))}</div>
-              <span className="bracket">
-                <GitFork size={11} /><span>{branchWords(rows)}</span>
-                {rows.length > 1 && rows.length <= MOST_DOTS && <span className="lane-dots" aria-hidden="true">{rows.map((r, i) => <i key={i} className={r.state} />)}</span>}
-              </span>
+              {multi ? (
+                <button type="button" className="bracket branch-pick" aria-haspopup="listbox" aria-expanded={openBranch === part.group} aria-label="Flow paths" title="Choose flow path"
+                  onPointerDown={e => e.stopPropagation()}
+                  onClick={e => {
+                    e.stopPropagation()
+                    onToggleBranch(part.group)
+                  }}>
+                  <GitFork size={11} /><span>{branchWords(rows)}</span><ChevronUp size={10} />
+                </button>
+              ) : (
+                <span className="bracket">
+                  <GitFork size={11} /><span>{branchWords(rows)}</span>
+                </span>
+              )}
             </div>
           )
         }
@@ -241,31 +262,20 @@ function Bar({ progress, now, stops, changes, clock, scrub }: { progress: Progre
   )
 }
 
-/** The stops a card measures to keep the size of its tallest; a longer flow keeps the card as each stop draws it. */
-const RESERVE_MOST = 300
-
-/**
- * The most room a card keeps for its body (everything between the chips and the buttons), in pixels. An ordinary step is 100 to 180 tall; the rest of a flow
- * should not pay for one parallel stop with many lanes, a long description or an open legend. A stop taller than this makes the card taller for that stop
- * only (the card is anchored at its foot, so the buttons stay put), up to the canvas, where the body scrolls. The desktop's card has the same (PlayerCard.cs).
- */
-const RESERVE_BODY_MOST = 180
-
 /** The chips over the card's body: the flow, the step and the group it is in, then Compare and the legend's button. */
-function Chips({ flow, stop, count, caption, kind, progress, compare, legend, grouped, onLegend, onStep, fold, minHeight }: {
-  flow: Flow; stop: number; count: number; caption: Caption; kind: GroupKind | undefined; progress: Progress; compare?: Props['compare']; legend: boolean; grouped: boolean; onLegend: () => void; onStep: (stop: number) => void
-  fold: { folded: boolean; onFold: () => void }; minHeight?: number
+function Chips({ flow, stop, count, caption, kind, progress, compare, legend, grouped, onLegend, fold }: {
+  flow: Flow; stop: number; count: number; caption: Caption; kind: GroupKind | undefined; progress: Progress; compare?: Props['compare']; legend: boolean; grouped: boolean; onLegend: () => void
+  fold: { folded: boolean; onFold: () => void }
 }) {
   const GroupIcon = kind === undefined ? undefined : KIND_ICON[kind]
-  // A stop in a branch has the lane chip in place of the group's words: its lane, of how many, and the list of every lane.
   const group = kind === 'branch' ? progress.cells.find(c => c.stop === stop)?.group ?? -1 : -1
+  const branchName = group >= 0 ? (laneRows(progress, group, stop).find(r => r.state === 'on')?.name ?? '') : ''
+  const chipText = group >= 0 ? (branchName || caption.chip) : caption.chip
   return (
-    <div className="chips" style={minHeight ? { minHeight } : undefined}>
+    <div className="chips">
       <Chip icon={Play}>{flow.name}</Chip>
       <Chip kind="accent">Step {stop + 1} of {count}</Chip>
-      {group >= 0
-        ? <LaneChip rows={laneRows(progress, group, stop)} onPick={onStep} />
-        : caption.chip !== '' && <Chip icon={GroupIcon}>{caption.chip}</Chip>}
+      {chipText !== '' && <Chip icon={GroupIcon}>{chipText}</Chip>}
       {compare && (
         <button className="compare-btn" data-compare-toggle aria-pressed={compare.open} disabled={compare.off !== undefined} title={compare.off ?? 'Compare with another flow (C)'} onClick={compare.onToggle}><Columns size={14} />Compare</button>
       )}
@@ -337,45 +347,13 @@ function StopBody({ model, flow, stops, stop, ends, caption, marks, channels, le
           </div>
         )
       })}
-      <SourceList code={flow.code} title="Flow source" inCard />
     </>
   )
 }
 
 /**
- * The height of the card's chips and of its body at its tallest stop, so the card keeps one size as the flow plays. Every stop is drawn once out of sight (in
- * `measure`) when what the stops look like may have changed (`deps`) or the card's width did, and taken away again before anything is painted.
- */
-function useReserve(section: RefObject<HTMLElement | null>, count: number, deps: readonly unknown[]) {
-  const measure = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
-  useLayoutEffect(() => {
-    const at = section.current
-    if (!at) return
-    const seen = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)))
-    seen.observe(at)
-    return () => seen.disconnect()
-  }, [section])
-  const token = useMemo(() => ({}), [...deps, width]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [reserve, setReserve] = useState<{ for: object; chips: number; body: number }>()
-  const measuring = count <= RESERVE_MOST && reserve?.for !== token
-  useLayoutEffect(() => {
-    if (!measuring || !measure.current) return
-    let chips = 0
-    let body = 0
-    for (const row of measure.current.children) {
-      chips = Math.max(chips, (row.children[0] as HTMLElement).offsetHeight)
-      body = Math.max(body, (row.children[1] as HTMLElement).offsetHeight)
-    }
-    setReserve({ for: token, chips, body: Math.min(body, RESERVE_BODY_MOST) })
-  })
-  return { measure, measuring, reserve: reserve?.for === token ? reserve : undefined }
-}
-
-/**
  * The flow player: a strip docked at the foot of the canvas, as wide as the room between the panels. Its chips say where you are and the group you are in; under them what
- * happens at this stop (one block a step, which the fold button hides), then one line of controls with the bar. The step part keeps the size of its tallest stop (see
- * useReserve), so the controls stay put as the flow plays.
+ * happens at this stop (scrollable when resized down), a collapsible Flow source, and one line of controls with the bar. Opens at a steady default height and can be resized by dragging its top edge.
  */
 export function Player({ model, flow, stops, stop, ends, caption, progress, marks, channels, showsPause, moving, repeat, autoplay, trail, changes, compare, clock, speed, onSpeed, scrub, onStep, onPlay, onReplay, onRepeat, onAutoplay, onStop, onOpenFlow, onBack, inset }: Props) {
   const here = stops[stop]
@@ -388,7 +366,37 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
   const fold = { folded, onFold: () => setFoldPref(folded ? 'open' : 'folded') }
   const body = useRef<HTMLDivElement>(null)
   const section = useRef<HTMLElement>(null)
-  const { measure, measuring, reserve } = useReserve(section, stops.length, [model, flow, stops, legend, ends])
+  const [userHeight, setUserHeight] = useState<number | null>(null)
+  const [flowSourceOpen, setFlowSourceOpen] = useState(false)
+  const [openBranch, setOpenBranch] = useState<number | null>(null)
+  const [resizing, setResizing] = useState(false)
+  // Reset per-flow UI state when opening another flow.
+  useEffect(() => {
+    setUserHeight(null)
+    setFlowSourceOpen(false)
+    setOpenBranch(null)
+  }, [flow])
+  const hasFlowSource = codeRefsOf(flow.code).length > 0
+  const narrow = (section.current?.clientWidth ?? 800) < 560
+  const minHeight = minPlayerHeight(hasFlowSource, flowSourceOpen, narrow)
+  const resizeStart = useRef<{ y: number; height: number } | null>(null)
+  const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !section.current) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    resizeStart.current = { y: e.clientY, height: section.current.getBoundingClientRect().height }
+    setResizing(true)
+  }
+  const moveResize = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!resizeStart.current || !section.current) return
+    const parentH = section.current.parentElement?.clientHeight ?? 800
+    const maxH = Math.max(minHeight, parentH - 48)
+    const next = Math.min(maxH, Math.max(minHeight, resizeStart.current.height - (e.clientY - resizeStart.current.y)))
+    setUserHeight(next)
+  }
+  const endResize = () => {
+    resizeStart.current = null
+    setResizing(false)
+  }
   // Back plays the step again, and a second click soon after goes to the step before; on a step that doesn't move it goes there at once.
   const lastBack = useRef(-Infinity)
   const back = () => {
@@ -398,16 +406,31 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
     else onStep(stop - 1)
   }
   const shared = { model, flow, stops, ends, progress, legend, grouped, onOpenFlow }
+  const heightStyle = folded
+    ? {}
+    : userHeight !== null
+      ? { height: Math.max(userHeight, minHeight), minHeight }
+      : { minHeight: Math.max(DEFAULT_HEIGHT, minHeight) }
+  const branchRows = openBranch !== null && openBranch < progress.brackets.length && progress.brackets[openBranch].kind === 'branch'
+    ? laneRows(progress, openBranch, stop)
+    : null
   return (
-    <section className="player" aria-live="polite" ref={section} style={inset && { left: inset.left, right: inset.right }}>
-      {trail && onBack && <button className="trail" onClick={onBack}><ArrowLeft size={14} />Back to “{trail.name}”, step {trail.step}</button>}
-      <Chips flow={flow} stop={stop} count={stops.length} caption={caption} kind={here.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} onStep={onStep} fold={fold} minHeight={reserve?.chips} />
+    <section className="player" aria-live="polite" ref={section} style={{ ...(inset && { left: inset.left, right: inset.right }), ...heightStyle }}>
       {!folded && (
-        <div className="player-body" ref={body}>
-          <div className="player-stop" style={reserve ? { minHeight: reserve.body } : undefined}>
-            <StopBody {...shared} stop={stop} caption={caption} marks={marks} channels={channels} />
+        <div className={`player-sash${resizing ? ' drag' : ''}`} role="separator" aria-orientation="horizontal" aria-label="Resize flow player"
+          onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={endResize} />
+      )}
+      {trail && onBack && <button className="trail" onClick={onBack}><ArrowLeft size={14} />Back to “{trail.name}”, step {trail.step}</button>}
+      <Chips flow={flow} stop={stop} count={stops.length} caption={caption} kind={here.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} fold={fold} />
+      {!folded && (
+        <>
+          <div className="player-body" ref={body}>
+            <div className="player-stop">
+              <StopBody {...shared} stop={stop} caption={caption} marks={marks} channels={channels} />
+            </div>
           </div>
-        </div>
+          {hasFlowSource && <SourceList code={flow.code} title="Flow source" inCard collapsible expanded={flowSourceOpen} onToggle={setFlowSourceOpen} />}
+        </>
       )}
       {/* One line: the steps, the bar, then how it plays. A narrow strip puts the bar on a line of its own above the buttons, and keeps their words for a screen reader. */}
       <div className="player-buttons player-controls" onClick={letGo}>
@@ -418,7 +441,7 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
           <span className="same-width"><span className={showsPause ? undefined : 'ghost'} aria-hidden={!showsPause}>Pause</span><span className={showsPause ? 'ghost' : undefined} aria-hidden={showsPause}>Play</span></span>
         </button>
         <button disabled={stop === stops.length - 1} onClick={() => onStep(stop + 1)}><StepForward size={16} /><span className="word">Next</span></button>
-        <Bar progress={progress} now={stop} stops={stops} changes={changes} clock={clock} scrub={scrub} />
+        <Bar progress={progress} now={stop} stops={stops} changes={changes} clock={clock} scrub={scrub} openBranch={openBranch} onToggleBranch={g => setOpenBranch(cur => cur === g ? null : g)} />
         <button aria-label="Autoplay" aria-pressed={autoplay} title="Autoplay (A)" onClick={onAutoplay}><Autoplay size={16} /></button>
         <button aria-label="Repeat" aria-pressed={repeat} disabled={!moving || autoplay} title={!moving ? STILL : autoplay ? 'Autoplay is on' : repeat ? 'Repeating: plays again after a rest' : 'Repeat: play again after a rest'} onClick={onRepeat}><RepeatStep size={16} /></button>
         <div className="speed" role="group" aria-label="Speed" title="Speed (S)">
@@ -427,22 +450,7 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
         <button disabled={onStop === undefined} title={onStop === undefined ? 'Close the comparison to stop' : undefined} onClick={onStop}><Close size={16} /><span className="word">Stop</span></button>
       </div>
       {compare?.open && compare.picker}
-      {/* Every stop out of sight, for useReserve: here only until it is measured, before anything is painted. */}
-      {measuring && (
-        <div className="player-measure" ref={measure} aria-hidden="true" inert>
-          {stops.map((s, k) => {
-            const at = k === stop ? caption : captionOf(flow, s)
-            return (
-              <div key={k}>
-                <Chips flow={flow} stop={k} count={stops.length} caption={at} kind={s.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} onStep={onStep} fold={fold} />
-                <div className="player-stop">
-                  <StopBody {...shared} stop={k} caption={at} marks={k === stop ? marks : marksOf(model, statesAt(flow, stops, k))} channels={k === stop ? channels : kindsOf(channelsAt(flow, stops, k))} />
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      )}
+      {branchRows && <PathList rows={branchRows} onPick={onStep} onClose={() => setOpenBranch(null)} />}
     </section>
   )
 }

@@ -8,7 +8,7 @@ import { EDITORS, editorOf, editorUrl } from './editors.ts'
 import type { Editor } from './editors.ts'
 import { Field } from './forms.tsx'
 import { hostFolder, openInBrowser, openInEditor, vscode } from './host.ts'
-import { File, FileCode, Folder, GitHub, GitLab } from './icons.tsx'
+import { ChevronDown, ChevronRight, File, FileCode, Folder, GitHub, GitLab } from './icons.tsx'
 import { remoteOf } from './repolink.ts'
 import type { Remote } from './repolink.ts'
 import { usePref } from './store.ts'
@@ -96,10 +96,32 @@ function Row({ at }: { at: CodeRef }) {
  * step, which already says what it is). The editor picker sits under a list in a panel; the player's card leaves it out (`inCard`) to keep its size.
  * Anything in the list that is not a path is left to the problem list. Nothing at all for an empty list.
  */
-export function SourceList({ code, title = SOURCE_WORDS.title, bare, inCard }: { code: unknown; title?: string; bare?: boolean; inCard?: boolean }) {
+export function SourceList({ code, title = SOURCE_WORDS.title, bare, inCard, collapsible, expanded = true, onToggle }: {
+  code: unknown; title?: string; bare?: boolean; inCard?: boolean; collapsible?: boolean; expanded?: boolean; onToggle?: (open: boolean) => void
+}) {
   const { opener, editor, pick } = useContext(SourceContext)
   const refs = codeRefsOf(code)
   if (refs.length === 0) return null
+  if (collapsible) {
+    return (
+      <section className="source-list collapsible" aria-label={title}>
+        <button type="button" className="source-toggle" aria-expanded={expanded} onClick={() => onToggle?.(!expanded)}>
+          {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          <Folder size={14} />
+          <span className="source-toggle-title">{title}</span>
+          <span className="count">{refs.length}</span>
+          <span className="source-toggle-rule" aria-hidden="true" />
+        </button>
+        {expanded && (
+          <div className="source-scroll">
+            <ul className="code-list">
+              {refs.map((r, i) => <Row key={i} at={r} />)}
+            </ul>
+          </div>
+        )}
+      </section>
+    )
+  }
   return (
     <section className={bare ? 'source-list bare' : 'source-list'} aria-label={title}>
       {!bare && <Section icon={Folder} title={title} count={refs.length} />}

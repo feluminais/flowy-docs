@@ -413,9 +413,17 @@ svg { flex: none; }
   border-top: 1px solid var(--line); background: var(--box);
   display: flex; flex-direction: column; gap: 6px; max-height: calc(100% - 48px); container: strip / inline-size;
 }
-/* The strip never grows past the canvas: its chips and its controls stay, and what is between them scrolls. */
+/* The strip never grows past the canvas: its chips, flow source and controls stay, and what is between them scrolls. */
 .player > * { flex: none; }
-.player > .player-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; margin: 0 -16px; padding: 0 16px; }
+.player > .player-body { flex: 1 1 auto; min-height: 56px; overflow-y: auto; margin: 0 -16px; padding: 0 16px; }
+.player-sash { position: absolute; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; z-index: 6; touch-action: none; }
+.player-sash:hover, .player-sash.drag { background: var(--accent); }
+.source-list.collapsible { margin-top: 2px; }
+.source-toggle { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+.source-toggle:hover { background: var(--hover); color: var(--fg); }
+.source-toggle .count { padding: 0 5px; border-radius: 99px; background: var(--hover); font-size: 11px; font-weight: 500; letter-spacing: 0; }
+.source-toggle-rule { flex: 1; height: 1px; margin-left: 6px; background: var(--line); }
+.source-scroll { min-height: 72px; max-height: 140px; overflow-y: auto; margin-top: 4px; }
 /* Every stop drawn once out of sight at the width of the card's body, to find the tallest (useReserve in Player.tsx). */
 /* One stop's chips-to-buttons part; its last margin stays inside, so its measured height is all the room it takes. */
 .player-stop { display: flow-root; }
@@ -450,11 +458,9 @@ svg { flex: none; }
 .progress .stretch { display: grid; min-width: 0; }
 .progress .grp { display: flex; flex-direction: column; gap: 3px; margin: -6px 5px 0; padding: 6px 6px 4px; outline: 1px solid var(--line); outline-offset: -1px; border-radius: 6px; } /* an outline, not a border: a border's width rounds on a scaled screen and pushes the box's line off the plain ones' */
 .progress .grp.maybe { outline-style: dashed; outline-color: var(--muted); }
-/* A branch's box: a dot for each lane after its words, filled for a lane that has played, half for the lane on show. */
-.progress .lane-dots { flex: none; display: inline-flex; gap: 2px; margin-left: 4px; overflow: visible; }
-.progress .lane-dots i { width: 5px; height: 5px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 50%; }
-.progress .lane-dots i.done { border-color: var(--accent); background: var(--accent); }
-.progress .lane-dots i.on { border-color: var(--accent); background: linear-gradient(to right, var(--accent) 50%, transparent 0); }
+/* Clickable branch flow path selector right on the progress bar. */
+.bracket.branch-pick { border: 0; border-radius: 4px; background: none; padding: 1px 4px; font: inherit; font-size: 10.5px; color: var(--muted); cursor: pointer; }
+.bracket.branch-pick:hover, .bracket.branch-pick[aria-expanded='true'] { background: var(--tint); color: var(--accent); }
 .progress .runs { display: grid; gap: 2px 3px; }
 .progress .cell { position: relative; height: 4px; border-radius: 2px; background: var(--line); }
 .progress .cell::after { content: ''; position: absolute; inset: -1px 0; } /* a strip four pixels high is hard to point at: its hover text comes from a taller one */
@@ -502,8 +508,7 @@ svg { flex: none; }
 .lane-list .lane-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lane-list .lane-steps { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; }
 .lane-list i { flex: none; width: 7px; height: 7px; box-sizing: border-box; border: 1px solid var(--muted); border-radius: 50%; }
-.lane-list li.done i { border-color: var(--accent); background: var(--accent); }
-.lane-list li.on i { border-color: var(--accent); background: linear-gradient(to right, var(--accent) 50%, transparent 0); }
+.lane-list li.on i { border-color: var(--accent); background: var(--accent); }
 .group-text { color: var(--muted); font-size: 12.5px; }
 .lane-block { margin: 8px 0; padding-left: 10px; border-left: 3px solid var(--accent); }
 .lane-name { font-size: 12px; font-weight: 600; color: var(--accent); }

@@ -52,32 +52,30 @@ async function openAt(page: Page, flow: string, stop = 0) {
 }
 
 test('A branch of six lanes is one box with one row of cells', async ({ page }) => {
-  await openAt(page, 'six', 3) // the step of the second lane
+  await openAt(page, 'six', 3) // the step of the second path
   await expect(box(page)).toHaveCount(1)
   await expect(bar(page).locator('.fork')).toHaveCount(0)
   await expect(box(page).locator('.cell')).toHaveCount(1)
-  await expect(box(page)).toContainText('2 of 6')
-  await expect(box(page).locator('.lane-dots i')).toHaveCount(6)
-  await expect(box(page).locator('.lane-dots i.done')).toHaveCount(1)
-  await expect(box(page).locator('.lane-dots i.on')).toHaveCount(1)
+  await expect(box(page)).toContainText('Path 2 of 6')
+  await expect(box(page).locator('.lane-dots')).toHaveCount(0)
 })
 
 test('The first lane shows its own cells', async ({ page }) => {
   await openAt(page, 'six', 1)
   await expect(box(page).locator('.cell')).toHaveCount(2)
-  await expect(box(page)).toContainText('1 of 6')
+  await expect(box(page)).toContainText('Path 1 of 6')
 })
 
-test('Outside the branch its box says how many lanes', async ({ page }) => {
+test('Outside the branch its box says how many paths', async ({ page }) => {
   await openAt(page, 'six', 0)
-  await expect(box(page)).toContainText('6 lanes')
+  await expect(box(page)).toContainText('6 paths')
 })
 
 test('A branch of twenty lanes keeps the bar one height, with no dots', async ({ page }) => {
   await openAt(page, 'six', 1)
   const six = (await bar(page).boundingBox())!.height
   await openAt(page, 'twenty', 1)
-  await expect(box(page)).toContainText('1 of 20')
+  await expect(box(page)).toContainText('Path 1 of 20')
   await expect(box(page).locator('.lane-dots')).toHaveCount(0)
   expect(Math.abs((await bar(page).boundingBox())!.height - six)).toBeLessThanOrEqual(1)
   expect(six).toBeLessThanOrEqual(48) // a box and its words, as a repeat has
@@ -90,43 +88,35 @@ test('A flow that is only a branch fills the bar with its box', async ({ page })
   expect(Math.abs(inner.width - whole.width)).toBeLessThanOrEqual(12) // the box keeps its small margin
 })
 
-const chip = (page: Page) => player(page).getByRole('button', { name: /of 6|of 20/ })
-const list = (page: Page) => page.getByRole('listbox', { name: 'Lanes' })
+const pick = (page: Page) => box(page).getByRole('button', { name: 'Flow paths' })
+const list = (page: Page) => page.getByRole('listbox', { name: 'Flow paths' })
 
-test('The lane chip names the lane and opens the list of lanes', async ({ page }) => {
+test('The branch button opens the list of flow paths', async ({ page }) => {
   await openAt(page, 'six', 3)
-  await expect(chip(page)).toContainText('The card is declined')
-  await expect(chip(page)).toContainText('2 of 6')
-  await chip(page).click()
+  await expect(player(page)).toContainText('The card is declined')
+  await expect(pick(page)).toContainText('Path 2 of 6')
+  await pick(page).click()
   await expect(list(page).getByRole('option')).toHaveCount(6)
   await expect(list(page).getByRole('option', { selected: true })).toContainText('The card is declined')
   await expect(list(page).getByRole('option').first()).toContainText('2 steps')
   await expect(list(page).getByRole('option').nth(1)).toContainText('1 step')
 })
 
-test('Picking a lane goes to its first step', async ({ page }) => {
+test('Picking a path goes to its first step', async ({ page }) => {
   await openAt(page, 'six', 3)
-  await chip(page).click()
+  await pick(page).click()
   await list(page).getByRole('option').nth(3).click()
   await expect(list(page)).toHaveCount(0)
   await expect(player(page)).toContainText('Step of The code times out')
-  await expect(chip(page)).toContainText('4 of 6')
+  await expect(pick(page)).toContainText('Path 4 of 6')
 })
 
-test('Escape closes the lane list and the flow stays open', async ({ page }) => {
+test('Escape closes the flow paths list and the flow stays open', async ({ page }) => {
   await openAt(page, 'six', 3)
-  await chip(page).click()
+  await pick(page).click()
   await page.keyboard.press('Escape')
   await expect(list(page)).toHaveCount(0)
   await expect(player(page)).toBeVisible()
-})
-
-test('Long lane names end in an ellipsis on the chip', async ({ page }) => {
-  await openAt(page, 'twenty', 1)
-  const name = chip(page).locator('.lane-label')
-  expect(await name.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true)
-  const one = await chip(page).evaluate(e => parseFloat(getComputedStyle(e).lineHeight))
-  expect((await chip(page).boundingBox())!.height).toBeLessThanOrEqual(one + 6)
 })
 
 test('The lanes no longer show as tabs on the card', async ({ page }) => {

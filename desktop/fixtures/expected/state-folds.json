@@ -15,6 +15,14 @@
     "Restarting",
     "Degraded"
   ],
+  "tips": [
+    "Up and serving",
+    "Coming up, not ready yet",
+    "Draining or shutting down",
+    "Off and not serving",
+    "Going down and coming back up",
+    "Up, but slow, partially failing, or on fallback"
+  ],
   "folders": [
     {
       "folder": "desktop/fixtures/cases/states/flowy",

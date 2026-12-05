@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getObject } from '../../src/core/model.ts'
 import { modelOf } from '../../src/core/state.ts'
-import { marksOf, STATE_LABELS, STATE_NAMES, stateProblems, statesAt, usesStates } from '../../src/core/states.ts'
+import { marksOf, STATE_LABELS, STATE_NAMES, STATE_TIPS, stateProblems, statesAt, usesStates } from '../../src/core/states.ts'
 import { stopBefore, stopsOf } from '../../src/core/structure.ts'
 import { loadState } from '../../src/node/files.ts'
 
@@ -36,5 +36,5 @@ export async function dumpStates(): Promise<unknown> {
     })
     folders.push({ folder, flows })
   }
-  return { names: [...STATE_NAMES], labels: STATE_NAMES.map(n => STATE_LABELS[n]), folders }
+  return { names: [...STATE_NAMES], labels: STATE_NAMES.map(n => STATE_LABELS[n]), tips: STATE_NAMES.map(n => STATE_TIPS[n]), folders }
 }

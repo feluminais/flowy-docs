@@ -1,46 +1,38 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { LaneRow } from '../../src/core/captions.ts'
-import { ChevronUp, GitFork } from './icons.tsx'
 
 /** "1 step", "2 steps". */
 const stepsWord = (n: number) => (n === 1 ? '1 step' : `${n} steps`)
 
 /**
- * The chip of a stop in a branch: the lane on show, which of how many it is, and a list of every lane it opens above the player. A lane's dot is filled once it has
- * played and half for the lane on show. Picking a lane goes to its first stop (`onPick`); Esc or a press elsewhere closes the list.
+ * The popup list of every flow path of a branch, opened from the branch path button on the progress bar.
+ * Picking a path goes to its first stop (`onPick`); Esc or a click elsewhere closes the list.
  */
-export function LaneChip({ rows, onPick }: { rows: LaneRow[]; onPick: (stop: number) => void }) {
-  const [open, setOpen] = useState(false)
-  const on = Math.max(0, rows.findIndex(r => r.state === 'on'))
-  const chip = useRef<HTMLButtonElement>(null)
+export function PathList({ rows, onPick, onClose }: { rows: LaneRow[]; onPick: (stop: number) => void; onClose: () => void }) {
   const list = useRef<HTMLUListElement>(null)
   useEffect(() => {
-    if (!open) return
-    // Esc is the list's while it is open, ahead of the player's keys.
+    // Esc closes the list ahead of the player's keys.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
-      setOpen(false)
-      chip.current?.focus()
+      onClose()
     }
     const onDown = (e: PointerEvent) => {
-      if (e.target instanceof Node && !list.current?.contains(e.target) && !chip.current?.contains(e.target)) setOpen(false)
+      if (e.target instanceof Node && !list.current?.contains(e.target) && !(e.target instanceof Element && e.target.closest('.branch-pick'))) onClose()
     }
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('pointerdown', onDown, true)
-    list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus()
+    list.current?.querySelector<HTMLElement>('[aria-selected="true"], [role="option"]')?.focus()
     return () => {
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('pointerdown', onDown, true)
     }
-  }, [open])
+  }, [onClose])
   const pick = (r: LaneRow) => {
-    setOpen(false)
-    chip.current?.focus()
+    onClose()
     if (r.first >= 0) onPick(r.first)
   }
-  // The arrow keys move between the lanes.
   const onListKey = (e: ReactKeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
@@ -49,25 +41,18 @@ export function LaneChip({ rows, onPick }: { rows: LaneRow[]; onPick: (stop: num
     items[Math.min(items.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus()
   }
   return (
-    <>
-      <button ref={chip} className="chip lane-chip" aria-haspopup="listbox" aria-expanded={open} title="Lanes" onClick={() => setOpen(o => !o)}>
-        <GitFork size={12} /><span className="lane-label">{rows[on]?.name ?? ''}</span><span className="lane-of">{on + 1} of {rows.length}</span><ChevronUp size={12} />
-      </button>
-      {open && (
-        <ul ref={list} className="lane-list" role="listbox" aria-label="Lanes" onKeyDown={onListKey}>
-          {rows.map((r, i) => (
-            <li key={i} role="option" aria-selected={r.state === 'on'} tabIndex={-1} className={r.state} onClick={() => pick(r)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  pick(r)
-                }
-              }}>
-              <i aria-hidden="true" /><span className="lane-label">{r.name}</span><span className="lane-steps">{stepsWord(r.steps)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+    <ul ref={list} className="lane-list" role="listbox" aria-label="Flow paths" onKeyDown={onListKey}>
+      {rows.map((r, i) => (
+        <li key={i} role="option" aria-selected={r.state === 'on'} tabIndex={-1} className={r.state === 'on' ? 'on' : undefined} onClick={() => pick(r)}
+          onKeyDown={e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              pick(r)
+            }
+          }}>
+          <i aria-hidden="true" /><span className="lane-label">{r.name}</span><span className="lane-steps">{stepsWord(r.steps)}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

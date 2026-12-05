@@ -31,7 +31,7 @@ public static class Captions
     public static readonly IReadOnlyList<LegendRow> Legend =
     [
         new("repeat", "Repeat", "The same steps again. A solid line is a set number of times, a dashed one can stop sooner. The chip says how many times, or what stops it."),
-        new("branch", "Branch", "Only one lane happens. The box holds the lane you are in, and its chip lists every lane. The lanes you are not in are dashed on the canvas."),
+        new("branch", "Branch", "Only one flow path happens. Click the path on the bar to choose another. Paths you are not in are dashed on the canvas."),
         new("parallel", "Same time", "Lanes that run together. Each stop lights the next step of every lane."),
         new(null, "The bar", "One cell for each stop. A box holds the stops of each group, and the line under it says what the group is. Point at one for more."),
         new(null, "The label on a line", "How often a repeat runs, or which lane of a same-time group the step is in."),
@@ -112,7 +112,7 @@ public static class Captions
                 rows = Math.Max(rows, lanes);
                 var only = s.LaneLabels is { Count: > 0 } first ? first[0] : "";
                 brackets.Add(new Bracket("branch", start, start + longest - 1, "",
-                    lanes > 1 ? "Alternatives: only one of these lanes happens" : only == "" ? "Happens only sometimes" : $"Happens only if: {only}",
+                    lanes > 1 ? "Flow paths: only one happens" : only == "" ? "Happens only sometimes" : $"Happens only if: {only}",
                     s.LaneLabels ?? [], false));
                 col = start + longest;
             }

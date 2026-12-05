@@ -6,8 +6,20 @@
     <Setter Property="Background" Value="{DynamicResource BoxBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
-    <Setter Property="Padding" Value="16,8,16,10" />
+    <Setter Property="Padding" Value="0" />
   </Style>
+  <Style Selector="Border.playersash"><Setter Property="Background" Value="Transparent" /></Style>
+  <Style Selector="Border.playersash:pointerover"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Border.playersash.drag"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
+  <!-- Collapsible Flow source heading button: full width, subtle hover. -->
+  <Style Selector="Button.sourcehead">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.sourcehead:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
   <!-- The progress of a flow: a segment a step, filled up to the one shown. -->
   <Style Selector="Border.seg">
     <Setter Property="Background" Value="{DynamicResource LineBrush}" />
@@ -30,11 +42,21 @@
     <Setter Property="StrokeDashArray" Value="3,3" />
   </Style>
   <Style Selector="Button.legendbutton.on Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
-  <!-- A branch's lanes: a dot each, filled once played and half for the lane on show, on its box and in the lane list. -->
+  <!-- A branch's flow paths: clean indicator dot in the path list (filled for the active path, hollow ring for others). -->
   <Style Selector="Border.lanedot"><Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" /></Style>
-  <Style Selector="Border.lanedot.done"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
-  <Style Selector="Border.lanedot.on"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
-  <Style Selector="Border.lanedot Border.half"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Border.lanedot.on"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
+  <!-- Clickable branch path picker directly on the progress bar. -->
+  <Style Selector="Button.branchpick">
+    <Setter Property="Padding" Value="4,1" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.branchpick:pointerover /template/ ContentPresenter, Button.branchpick.on /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
+  <Style Selector="Button.branchpick:pointerover TextBlock, Button.branchpick.on TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Button.branchpick:pointerover Path.chipicon, Button.branchpick.on Path.chipicon"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
   <!-- The lane chip: the lane on show on the tint, which opens the list of every lane above the strip. -->
   <Style Selector="Button.lanechip">
     <Setter Property="Padding" Value="8,1" />

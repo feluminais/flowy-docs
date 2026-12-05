@@ -37,8 +37,9 @@ internal sealed class StateGlyph : Grid
         Children.Add(ring);
         Children.Add(_holder);
         var word = StateKey.Word(mark);
+        var tip = StateKey.Tip(mark);
         AutomationProperties.SetName(this, word);
-        ToolTip.SetTip(this, word);
+        ToolTip.SetTip(this, $"{word}: {tip}");
     }
 
     /// <summary>Turns the drawing (degrees): a state that is coming up or restarting spins it.</summary>
@@ -111,6 +112,15 @@ internal static class StateKey
     /// <summary>A state as a person says it: "Stopped", and "Stopped inside: Checkout" for a shape that holds one that is, naming the shape inside.</summary>
     public static string Word(StateMark mark) => mark.Inside ? $"{States.Labels[mark.State]} inside{(mark.Via is null ? "" : $": {mark.Via}")}" : States.Labels[mark.State];
 
+    /// <summary>Plain-English hover explanation for a state mark.</summary>
+    public static string Tip(StateMark mark)
+    {
+        var baseTip = States.Tips.TryGetValue(mark.State, out var t) ? t : States.Labels[mark.State];
+        if (!mark.Inside) return baseTip;
+        var lower = char.ToLowerInvariant(baseTip[0]) + baseTip[1..];
+        return mark.Via is null ? $"Something inside is {States.Labels[mark.State].ToLowerInvariant()}: {lower}" : $"{mark.Via} inside: {lower}";
+    }
+
     /// <summary>The marks the key draws for these shapes: each distinct state once, in the order of the six, a shape's own before one it only holds.</summary>
     public static List<StateMark> Distinct(IEnumerable<StateMark> marks) =>
         marks.Distinct().OrderBy(m => Array.IndexOf(States.Names, m.State)).ThenBy(m => m.Inside).ToList();
@@ -119,6 +129,6 @@ internal static class StateKey
     public static Control? Of(IEnumerable<StateMark> marks)
     {
         var items = Distinct(marks);
-        return items.Count == 0 ? null : KeyRow.Of(items.Select(m => ((Control Swatch, string Label)?)(new StateSwatch(m), Word(m))).ToArray());
+        return items.Count == 0 ? null : KeyRow.Of(items.Select(m => ((Control Swatch, string Label)?)(KeyRow.Tipped(new StateSwatch(m), Tip(m)), Word(m))).ToArray());
     }
 }

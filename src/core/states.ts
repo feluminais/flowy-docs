@@ -18,6 +18,15 @@ export const isStateName = (v: unknown): v is StateName => STATE_NAMES.some(n =>
 export const STATE_LABELS: Record<StateName, string> = {
   running: 'Running', starting: 'Starting', stopping: 'Stopping', stopped: 'Stopped', restarting: 'Restarting', degraded: 'Degraded',
 }
+/** Plain-English hover explanation for each state, shared by browser and desktop. */
+export const STATE_TIPS: Record<StateName, string> = {
+  running: 'Up and serving',
+  starting: 'Coming up, not ready yet',
+  stopping: 'Draining or shutting down',
+  stopped: 'Off and not serving',
+  restarting: 'Going down and coming back up',
+  degraded: 'Up, but slow, partially failing, or on fallback',
+}
 
 /** Shape id to state. A shape not in it is Running. */
 export type States = Record<string, StateName>

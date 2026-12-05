@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { STATE_LABELS, STATE_NAMES } from '../../src/core/states.ts'
+import { STATE_LABELS, STATE_NAMES, STATE_TIPS } from '../../src/core/states.ts'
 import type { StateMark, StateName } from '../../src/core/states.ts'
 import { Alert, PathIcon } from './icons.tsx'
 import { KeyItem, KeyRow } from './legend.tsx'
@@ -19,10 +19,19 @@ const GLYPHS: Record<Exclude<StateName, 'running'>, (size: number) => JSX.Elemen
 /** A state as a person says it: "Stopped", and "Stopped inside: Checkout" for a shape that holds one that is, naming the shape inside. */
 export const stateWord = (mark: StateMark): string => (mark.inside ? `${STATE_LABELS[mark.state]} inside${mark.via === undefined ? '' : `: ${mark.via}`}` : STATE_LABELS[mark.state])
 
+/** Plain-English hover explanation for a state mark. */
+export function stateTip(mark: StateMark): string {
+  const tip = STATE_TIPS[mark.state]
+  if (!mark.inside) return tip
+  const lower = tip.charAt(0).toLowerCase() + tip.slice(1)
+  return mark.via === undefined ? `Something inside is ${STATE_LABELS[mark.state].toLowerCase()}: ${lower}` : `${mark.via} inside: ${lower}`
+}
+
 /** The state's glyph on a ring in its colour (the ring is dashed when only something inside is in the state). It spins while the state is coming up or restarting. */
 export function StateGlyph({ mark, size = 12, className }: { mark: StateMark; size?: number; className?: string }) {
   const word = stateWord(mark)
-  return <span className={['state-glyph', className].filter(Boolean).join(' ')} role="img" aria-label={word} title={word}>{GLYPHS[mark.state as Exclude<StateName, 'running'>](size)}</span>
+  const tip = `${word}: ${stateTip(mark)}`
+  return <span className={['state-glyph', className].filter(Boolean).join(' ')} role="img" aria-label={word} title={tip}>{GLYPHS[mark.state as Exclude<StateName, 'running'>](size)}</span>
 }
 
 /** A shape's classes for a state: which one, and `stated` when it is in it (`state-inside` when it only holds one that is). The look is in style.css. */
@@ -51,7 +60,7 @@ export function StateKey({ marks }: { marks: Record<string, StateMark> }) {
   if (items.length === 0) return null
   return (
     <KeyRow>
-      {items.map(mark => <KeyItem key={stateWord(mark)} swatch={<Swatch mark={mark} />}>{stateWord(mark)}</KeyItem>)}
+      {items.map(mark => <KeyItem key={stateWord(mark)} swatch={<Swatch mark={mark} />} title={stateTip(mark)}>{stateWord(mark)}</KeyItem>)}
     </KeyRow>
   )
 }

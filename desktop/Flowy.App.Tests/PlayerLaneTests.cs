@@ -82,14 +82,12 @@ public class PlayerLaneTests
     {
         var (temp, window, reader) = Open();
         using var _ = temp;
-        reader.Play("six", 3); // the step of the second lane
+        reader.Play("six", 3); // the step of the second path
         Settle(window);
-        Assert.Contains("2 of 6", Words(Bar(reader.Card)));
+        Assert.Contains("Path 2 of 6", Words(Bar(reader.Card)));
         Assert.Empty(Classed(reader.Card, "barlane"));
-        Assert.Equal(3, Classed(Bar(reader.Card), "seg").Count); // the step before, the second lane's one step, the step after
-        Assert.Equal(6, Classed(Bar(reader.Card), "lanedot").Count);
-        Assert.Single(Classed(Bar(reader.Card), "lanedot"), d => d.Classes.Contains("done"));
-        Assert.Single(Classed(Bar(reader.Card), "lanedot"), d => d.Classes.Contains("on"));
+        Assert.Equal(3, Classed(Bar(reader.Card), "seg").Count); // the step before, the second path's one step, the step after
+        Assert.Empty(Classed(Bar(reader.Card), "lanedot"));
     }
 
     [AvaloniaFact]
@@ -99,7 +97,7 @@ public class PlayerLaneTests
         using var _ = temp;
         reader.Play("six", 0);
         Settle(window);
-        Assert.Contains("6 lanes", Words(Bar(reader.Card)));
+        Assert.Contains("6 paths", Words(Bar(reader.Card)));
     }
 
     [AvaloniaFact]
@@ -112,22 +110,22 @@ public class PlayerLaneTests
         var six = Bar(reader.Card).Bounds.Height;
         reader.Play("twenty", 1);
         Settle(window);
-        Assert.Contains("1 of 20", Words(Bar(reader.Card)));
+        Assert.Contains("Path 1 of 20", Words(Bar(reader.Card)));
         Assert.Empty(Classed(Bar(reader.Card), "lanedot"));
         Assert.InRange(Bar(reader.Card).Bounds.Height, six - 1, six + 1);
     }
 
     [AvaloniaFact]
-    public void The_lane_chip_opens_the_list_and_a_row_goes_to_its_first_step()
+    public void The_branch_button_opens_the_flow_paths_list_and_a_row_goes_to_its_first_step()
     {
         var (temp, window, reader) = Open();
         using var _ = temp;
         reader.Play("six", 3);
         Settle(window);
-        var chip = Named(reader.Card, "Lanes")!;
-        Assert.Contains("The card is declined", Words(chip));
-        Assert.Contains("2 of 6", Words(chip));
-        Click(chip);
+        Assert.Contains("The card is declined", Words(reader.Card));
+        var pick = Named(reader.Card, "Flow paths")!;
+        Assert.Contains("Path 2 of 6", Words(pick));
+        Click(pick);
         Settle(window);
         var rows = Classed(reader.Card, "lanerow").OfType<Button>().ToList();
         Assert.Equal(6, rows.Count);
@@ -138,7 +136,7 @@ public class PlayerLaneTests
         Settle(window);
         Assert.Contains("Step 6 of 9", Words(reader.Card));
         Assert.Empty(Classed(reader.Card, "lanerow"));
-        Assert.Contains("4 of 6", Words(Named(reader.Card, "Lanes")!));
+        Assert.Contains("Path 4 of 6", Words(Named(reader.Card, "Flow paths")!));
     }
 
     [AvaloniaFact]
@@ -148,7 +146,7 @@ public class PlayerLaneTests
         using var _ = temp;
         reader.Play("six", 3);
         Settle(window);
-        Click(Named(reader.Card, "Lanes")!);
+        Click(Named(reader.Card, "Flow paths")!);
         Settle(window);
         Assert.NotEmpty(Classed(reader.Card, "lanerow"));
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
