@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
@@ -62,5 +63,54 @@ public class TitleRowTests
         window.ApplyOffScreenMargin(false, new Thickness(8));
         Assert.Equal(default, window.FrameMargin);
         window.Dispose();
+    }
+
+    [AvaloniaFact]
+    public void Bare_alt_does_not_trap_focus_in_the_menu_bar()
+    {
+        using var temp = new TempFolder();
+        var dir = Path.Combine(temp.Path, "flowy");
+        Directory.CreateDirectory(Path.Combine(dir, "flows"));
+        File.WriteAllText(Path.Combine(dir, "model.yaml"), """
+            objects:
+              sys: { type: system, name: Sys }
+              a: { type: app, in: sys, name: App }
+              b: { type: app, in: sys, name: API }
+            connections:
+              - { from: a, to: b }
+            """);
+        File.WriteAllText(Path.Combine(dir, "flows", "f.yaml"), """
+            name: Test
+            view: sys
+            steps:
+              - { from: a, to: b, text: One }
+              - { from: b, to: a, text: Two }
+            """);
+        var shell = new Shell(new UserStateStore(Path.Combine(temp.Path, "state.json")));
+        var window = shell.Show(dir);
+        try
+        {
+            window.Reader.GoTo("sys");
+            window.Reader.Play("f", 0);
+            window.Reader.Focus();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal("f", window.Reader.PlayingFlowId);
+
+            window.KeyPress(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+            window.KeyRelease(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+            var menu = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Menu>().FirstOrDefault();
+            Assert.False(menu?.IsOpen ?? false);
+            Assert.False(menu?.IsKeyboardFocusWithin ?? false);
+
+            window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(1, window.Reader.PlayingStep);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 }

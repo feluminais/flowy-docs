@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Flowy.Core;
 
 namespace Flowy.App;
@@ -23,6 +24,7 @@ public partial class MainWindow : Window, IDisposable
     private readonly LaunchScript _script;
     private DocTab? _active;
     private ReaderView? _blank; // stands in for a reader while no tab is open, so the menu always has one to talk to; nothing shows it
+    private IInputElement? _beforeAlt; // what had focus before bare Alt, so closing the menu bar puts it back
     private Size _normal; // the size when not maximized, which is what a restart should open at
     private bool _discarding; // the reader said to discard the notes nobody saved: the window closes without asking again
 
@@ -86,6 +88,9 @@ public partial class MainWindow : Window, IDisposable
         _strip.OpenAsked += async () => await _shell.ChooseAsync(this);
         // Ctrl+Tab has to be taken on its way down: on its way up the window's Tab moves the keyboard to the next control.
         AddHandler(KeyDownEvent, OnTabKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // Bare Alt activates Avalonia's main menu bar and traps arrow keys in File / View / Help; close it and keep focus in the reader.
+        AddHandler(KeyDownEvent, OnAltDown, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyUpEvent, OnAltUp, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         Closed += (_, _) => Dispose();
 
         // A folder dropped on the window opens in a tab of it.
@@ -260,6 +265,27 @@ public partial class MainWindow : Window, IDisposable
         if (e.Key != Key.Tab || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
         e.Handled = true;
         NextTab(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
+    }
+
+    private void OnAltDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.LeftAlt or Key.RightAlt)) return;
+        var focused = FocusManager?.GetFocusedElement();
+        if (focused is Visual v && v.FindAncestorOfType<NativeMenuBar>(true) is not null) return;
+        _beforeAlt = focused;
+    }
+
+    private void OnAltUp(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.LeftAlt or Key.RightAlt)) return;
+        var menu = _frame.GetVisualDescendants().OfType<Menu>().FirstOrDefault();
+        if (menu is null || !menu.IsOpen) return;
+        if (menu.GetVisualDescendants().OfType<MenuItem>().Any(m => m.IsSubMenuOpen)) return;
+        menu.Close();
+        if (_beforeAlt is Visual prev && prev.IsAttachedToVisualTree() && prev.IsEffectivelyVisible) _beforeAlt.Focus();
+        else _active?.Reader.Focus();
+        _beforeAlt = null;
+        e.Handled = true;
     }
 
     /// <summary>Closes the tab on show.</summary>
