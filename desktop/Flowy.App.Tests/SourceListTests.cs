@@ -17,8 +17,13 @@ public class SourceListTests
           shop:
             type: system
             name: Shop
+            description: Main shop system.
             code: [src/orders.ts:42, src/]
-        connections: []
+          api:
+            type: app
+            name: API
+        connections:
+          - { from: shop, to: api, label: calls }
         """;
 
     private static readonly EditorApp Code = new("vscode", "VS Code", "code.exe", EditorFamily.VsCode);
@@ -61,6 +66,11 @@ public class SourceListTests
     {
         var (temp, reader, actions, root) = Open(Code);
         using var _ = temp;
+        var sourceToggle = Named(reader, SourceList.Words.Title);
+        Assert.Equal("Collapsed", Avalonia.Automation.AutomationProperties.GetItemStatus(sourceToggle));
+        Click(sourceToggle);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Expanded", Avalonia.Automation.AutomationProperties.GetItemStatus(sourceToggle));
         Assert.Contains(reader.Panel.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "src/orders.ts:42");
         Click(Named(reader, "VS Code"));
         var file = Path.Combine(root, "src", "orders.ts");
@@ -74,9 +84,28 @@ public class SourceListTests
     {
         var (temp, reader, actions, root) = Open(null);
         using var _ = temp;
+        Click(Named(reader, SourceList.Words.Title));
+        Dispatcher.UIThread.RunJobs();
         var shows = Buttons(reader).Where(b => Avalonia.Automation.AutomationProperties.GetName(b) == SourceList.Words.ShowInFolder).ToList();
         Assert.Equal(2, shows.Count);
         shows.ForEach(Click);
         Assert.Equal([new LinkAction(LinkKind.ShowInFolder, Path.Combine(root, "src", "orders.ts")), new LinkAction(LinkKind.Folder, Path.Combine(root, "src"))], actions);
+    }
+
+    [AvaloniaFact]
+    public void Source_sits_at_the_bottom_collapsed_and_sections_collapse_on_click()
+    {
+        var (temp, reader, _, _) = Open(Code);
+        using var _ = temp;
+        var toggles = Buttons(reader).Where(b => b.Classes.Contains("sectiontoggle")).ToList();
+        var names = toggles.Select(Avalonia.Automation.AutomationProperties.GetName).ToList();
+        Assert.Equal(["Description", "Out", "Source"], names);
+        Assert.Equal("Expanded", Avalonia.Automation.AutomationProperties.GetItemStatus(toggles[0]));
+        Assert.Equal("Expanded", Avalonia.Automation.AutomationProperties.GetItemStatus(toggles[1]));
+        Assert.Equal("Collapsed", Avalonia.Automation.AutomationProperties.GetItemStatus(toggles[2]));
+
+        Click(toggles[1]);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Collapsed", Avalonia.Automation.AutomationProperties.GetItemStatus(toggles[1]));
     }
 }

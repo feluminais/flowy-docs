@@ -161,6 +161,42 @@ internal static class Chrome
         return grid;
     }
 
+    /// <summary>A section heading with a chevron that collapses and expands <paramref name="body"/> in place.</summary>
+    public static StackPanel CollapsibleSection(string icon, string title, Control body, int? count = null, bool expanded = true, Action<bool>? onToggle = null)
+    {
+        var open = expanded;
+        var chevron = Icons.Make(open ? Icons.ChevronDown : Icons.ChevronRight, "sectionicon", 13);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(chevron);
+        row.Children.Add(Icons.Make(icon, "sectionicon", 14));
+        row.Children.Add(new TextBlock { Text = title.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeight.SemiBold, LetterSpacing = 1, VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } });
+        if (count is { } n) row.Children.Add(new Border { Classes = { "count" }, Child = new TextBlock { Text = n.ToString(), FontSize = 11, VerticalAlignment = VerticalAlignment.Center } });
+        var hairline = new Border { Classes = { "hairline" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)], Children = { row, hairline } };
+        Grid.SetColumn(hairline, 1);
+        var toggle = new Button
+        {
+            Content = grid,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0, 4),
+            Margin = new Thickness(0, 6, 0, 0),
+        };
+        toggle.Classes.Add("sectiontoggle");
+        AutomationProperties.SetName(toggle, title);
+        AutomationProperties.SetItemStatus(toggle, open ? "Expanded" : "Collapsed");
+        body.IsVisible = open;
+        toggle.Click += (_, _) =>
+        {
+            open = !open;
+            body.IsVisible = open;
+            row.Children[0] = Icons.Make(open ? Icons.ChevronDown : Icons.ChevronRight, "sectionicon", 13);
+            AutomationProperties.SetItemStatus(toggle, open ? "Expanded" : "Collapsed");
+            onToggle?.Invoke(open);
+        };
+        return new StackPanel { Spacing = 8, Children = { toggle, body } };
+    }
+
     /// <summary>A note set beside the text by a rule, like a quote.</summary>
     public static Border Card(Control child)
     {

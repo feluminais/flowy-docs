@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useContext, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { codeRefsOf } from '../../src/core/code.ts'
 import type { CodeRef } from '../../src/core/code.ts'
@@ -100,23 +100,35 @@ export function SourceList({ code, title = SOURCE_WORDS.title, bare, inCard, col
   code: unknown; title?: string; bare?: boolean; inCard?: boolean; collapsible?: boolean; expanded?: boolean; onToggle?: (open: boolean) => void
 }) {
   const { opener, editor, pick } = useContext(SourceContext)
+  const [localOpen, setLocalOpen] = useState(expanded)
+  const isOpen = onToggle ? expanded : localOpen
+  const toggle = () => {
+    const next = !isOpen
+    if (onToggle) onToggle(next)
+    else setLocalOpen(next)
+  }
   const refs = codeRefsOf(code)
   if (refs.length === 0) return null
   if (collapsible) {
+    const list = (
+      <ul className="code-list">
+        {refs.map((r, i) => <Row key={i} at={r} />)}
+      </ul>
+    )
     return (
       <section className="source-list collapsible" aria-label={title}>
-        <button type="button" className="source-toggle" aria-expanded={expanded} onClick={() => onToggle?.(!expanded)}>
-          {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+        <button type="button" className="source-toggle" aria-expanded={isOpen} onClick={toggle}>
+          {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           <Folder size={14} />
           <span className="source-toggle-title">{title}</span>
           <span className="count">{refs.length}</span>
           <span className="source-toggle-rule" aria-hidden="true" />
         </button>
-        {expanded && (
-          <div className="source-scroll">
-            <ul className="code-list">
-              {refs.map((r, i) => <Row key={i} at={r} />)}
-            </ul>
+        {isOpen && (inCard ? <div className="source-scroll">{list}</div> : list)}
+        {isOpen && !bare && !inCard && opener?.kind === 'address' && pick && refs.some(r => !r.path.endsWith('/')) && (
+          <div className="source-editor">
+            <span className="muted" aria-hidden="true">{SOURCE_WORDS.editor}</span>
+            <Dropdown label={SOURCE_WORDS.editor} title={SOURCE_WORDS.editor} options={EDITORS.map(e => [e.id, e.name])} value={editor.id} onChange={pick} />
           </div>
         )}
       </section>

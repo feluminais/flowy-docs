@@ -224,20 +224,17 @@ internal sealed class SidePanel : Border
         column.Children.Add(Header(model, id, o, mine.Count));
         if (state is not null) column.Children.Add(StateLine(state));
         if (mine.Count > 0) column.Children.Add(Problems(mine.Select(p => p.Message)));
-        column.Children.Add(Chrome.Section(Icons.Text, "Description"));
-        column.Children.Add(string.IsNullOrEmpty(o.Description) ? Muted("No description yet.") : new MarkdownView(o.Description, 14.5));
+        column.Children.Add(Chrome.CollapsibleSection(Icons.Text, "Description",
+            string.IsNullOrEmpty(o.Description) ? Muted("No description yet.") : new MarkdownView(o.Description, 14.5)));
         if (DataView.Build(id, o, Resource, _openEntries) is { } data) column.Children.Add(data);
         if (CodeView.Build(o, Resource) is { } snippets) column.Children.Add(snippets);
 
         var boxLinks = Links.Of(o);
-        if (boxLinks.Count > 0)
-        {
-            column.Children.Add(Chrome.Section(Icons.Link, "Links", boxLinks.Count));
-            column.Children.Add(LinkList(boxLinks, links));
-        }
+        if (boxLinks.Count > 0) column.Children.Add(Chrome.CollapsibleSection(Icons.Link, "Links", LinkList(boxLinks, links), boxLinks.Count));
 
-        if (SourceList.Of(o.Code) is { } source) column.Children.Add(source);
         column.Children.Add(LinesOf(model, id, pick, hover));
+        if (SourceList.Of(o.Code, bare: true) is { } source)
+            column.Children.Add(Chrome.CollapsibleSection(Icons.Folder, SourceList.Words.Title, source, CodeRefs.Of(o.Code).Count, expanded: false));
         Show(column, key);
         _objectFor = (model, id, problems, codeBase, links.RepoRoot, app, state, ActualThemeVariant);
     }
@@ -327,10 +324,9 @@ internal sealed class SidePanel : Border
 
     private Control Lines(Model model, string title, string arrow, List<BoxLine> lines, Action<string> pick, Action<string?> hover, HashSet<string> carried, Dictionary<Connection, string>? drawn)
     {
-        var section = new StackPanel { Spacing = 2 };
-        section.Children.Add(Chrome.Section(arrow, title, lines.Count));
-        foreach (var line in lines) section.Children.Add(Row(model, line, arrow, pick, hover, carried, drawn));
-        return section;
+        var rows = new StackPanel { Spacing = 2 };
+        foreach (var line in lines) rows.Children.Add(Row(model, line, arrow, pick, hover, carried, drawn));
+        return Chrome.CollapsibleSection(arrow, title, rows, lines.Count);
     }
 
     private Control Row(Model model, BoxLine line, string arrow, Action<string> pick, Action<string?> hover, HashSet<string> carried, Dictionary<Connection, string>? drawn)

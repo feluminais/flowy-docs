@@ -34,7 +34,7 @@ import { openInEditor, vscode } from './host.ts'
 import { Chip, kindClass, lookVars, ObjectTile, Section, TypeTile } from './Chrome.tsx'
 import { ColorPicker, ExternalToggle, IconPicker, KindPicker, OpacityPicker, ShapePicker, SketchPicker, StatePicker, TypePicker } from './Pickers.tsx'
 import type { Sketch } from './Pickers.tsx'
-import { Alert, ArrowDown, ArrowLeft, ArrowUp, ArrowRight, ArrowsLeftRight, ArrowsSplit, Check, Cloud, Code, File, Folder, GitFork, iconOf, Link as LinkIcon, Pencil, Play, Plus, Repeat, Route, Sparkles, Table, Text, Trash, Close } from './icons.tsx'
+import { Alert, ArrowDown, ArrowLeft, ArrowUp, ArrowRight, ArrowsLeftRight, ArrowsSplit, Check, ChevronDown, ChevronRight, Cloud, Code, File, Folder, GitFork, iconOf, Link as LinkIcon, Pencil, Play, Plus, Repeat, Route, Sparkles, Table, Text, Trash, Close } from './icons.tsx'
 import { LinkList, linkLine, parseLinks } from './ObjectLinks.tsx'
 import { SourceField, SourceList } from './Source.tsx'
 
@@ -107,6 +107,24 @@ function withoutPayload(m: Model, which: { from: string; to: string; label: stri
 const inside = (model: Model, c: Connection, line: BoxLine) =>
   c.from === line.from && c.to === line.to ? undefined : `${nameOf(model, c.from)} → ${nameOf(model, c.to)}`
 
+function CollapsibleSection({ icon: Icon, title, count, defaultOpen = true, children }: {
+  icon: typeof Text; title: string; count?: number; defaultOpen?: boolean; children: ReactNode
+}) {
+  const [open, setOpen] = useState(defaultOpen)
+  return (
+    <div className="collapsible-section">
+      <button type="button" className="source-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+        <Icon size={14} />
+        <span className="source-toggle-title">{title}</span>
+        {count !== undefined && <span className="count">{count}</span>}
+        <span className="source-toggle-rule" aria-hidden="true" />
+      </button>
+      {open && children}
+    </div>
+  )
+}
+
 /**
  * Every line touching a box, out and in, so the panel shows its connections without clicking each
  * line. A line that stands for several connections opens to list them. The other box's name opens its
@@ -162,8 +180,8 @@ function LineList({ model, id, onPick, onHover }: { model: Model; id: string; on
   }
   return (
     <section className="lines-of" aria-label="Connections">
-      {out.length > 0 && <><Section icon={ArrowRight} title="Out" count={out.length} /><ul>{out.map(l => row(l, ArrowRight))}</ul></>}
-      {incoming.length > 0 && <><Section icon={ArrowLeft} title="In" count={incoming.length} /><ul>{incoming.map(l => row(l, ArrowLeft))}</ul></>}
+      {out.length > 0 && <CollapsibleSection icon={ArrowRight} title="Out" count={out.length}><ul>{out.map(l => row(l, ArrowRight))}</ul></CollapsibleSection>}
+      {incoming.length > 0 && <CollapsibleSection icon={ArrowLeft} title="In" count={incoming.length}><ul>{incoming.map(l => row(l, ArrowLeft))}</ul></CollapsibleSection>}
     </section>
   )
 }
@@ -185,13 +203,14 @@ export function ObjectPanel({ model, id, editing, problems, codeBase, state, run
     <Panel onClose={onClose}>
       {header}
       {mine}
-      <Section icon={Text} title="Description" />
-      <div className="prose">{object.description ? <Description text={object.description} /> : <p className="muted">No description yet.</p>}</div>
+      <CollapsibleSection key={`${id}-desc`} icon={Text} title="Description">
+        <div className="prose">{object.description ? <Description text={object.description} /> : <p className="muted">No description yet.</p>}</div>
+      </CollapsibleSection>
       <DataSection object={object} />
       <CodeSection object={object} />
       <LinkList object={object} />
-      <SourceList code={object.code} />
       <LineList model={model} id={id} onPick={onPick} onHover={onHover} />
+      <SourceList key={`${id}-source`} code={object.code} collapsible expanded={false} />
     </Panel>
   )
   // A type the nesting rules don't allow here stays in the list, so the form shows what the file says.

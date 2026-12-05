@@ -25,9 +25,9 @@ internal static class CodeView
     {
         var snippets = Snippets.Of(o);
         if (snippets.Count == 0) return null;
-        var section = new StackPanel { Spacing = 12 };
-        section.Children.Add(Chrome.Section(Icons.Code, "Code", snippets.Count));
-        foreach (var snippet in snippets) section.Children.Add(One(snippet, resource));
+        var body = new StackPanel { Spacing = 12 };
+        foreach (var snippet in snippets) body.Children.Add(One(snippet, resource));
+        var section = Chrome.CollapsibleSection(Icons.Code, "Code", body, snippets.Count);
         AutomationProperties.SetName(section, "Code");
         return section;
     }

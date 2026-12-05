@@ -26,13 +26,13 @@ internal static class DataView
         if (o.Type != "store") return null;
         var entries = StoreData.Shown(o);
         if (entries.Count == 0) return null;
-        var section = new StackPanel { Spacing = 12 };
-        section.Children.Add(Chrome.Section(Icons.Table, "Data", entries.Count));
+        var body = new StackPanel { Spacing = 12 };
         foreach (var (entry, first) in entries.Select((entry, i) => (entry, i == 0)))
         {
             var key = (id, entry.Name);
-            section.Children.Add(Entry(entry, opened.TryGetValue(key, out var was) ? was : first, resource, on => opened[key] = on));
+            body.Children.Add(Entry(entry, opened.TryGetValue(key, out var was) ? was : first, resource, on => opened[key] = on));
         }
+        var section = Chrome.CollapsibleSection(Icons.Table, "Data", body, entries.Count);
         AutomationProperties.SetName(section, "Data");
         return section;
     }

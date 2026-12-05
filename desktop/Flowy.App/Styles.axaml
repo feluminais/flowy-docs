@@ -451,6 +451,14 @@
     <Setter Property="Height" Value="1" />
     <Setter Property="Opacity" Value="0.7" />
   </Style>
+  <Style Selector="Button.sectiontoggle">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.sectiontoggle:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
   <!-- A note set beside the text by a rule, like a quote: a connection of a line, what to do next, a step being recorded. -->
   <Style Selector="Border.inset">
     <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
