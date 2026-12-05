@@ -42,8 +42,8 @@ public class EditorsTests
     {
         const string project = "/r", file = "/r/src/a.ts";
         EditorApp Of(EditorFamily family) => new("x", "X", "x", family);
-        Assert.Equal(["/r", "-g", "/r/src/a.ts:42"], Editors.Arguments(Of(EditorFamily.VsCode), project, file, 42));
-        Assert.Equal(["/r", "-g", "/r/src/a.ts"], Editors.Arguments(Of(EditorFamily.VsCode), project, file, null));
+        Assert.Equal(["-g", "/r/src/a.ts:42"], Editors.Arguments(Of(EditorFamily.VsCode), project, file, 42));
+        Assert.Equal(["-g", "/r/src/a.ts"], Editors.Arguments(Of(EditorFamily.VsCode), project, file, null));
         Assert.Equal(["/r", "--line", "42", "/r/src/a.ts"], Editors.Arguments(Of(EditorFamily.JetBrains), project, file, 42));
         Assert.Equal(["/r", "/r/src/a.ts"], Editors.Arguments(Of(EditorFamily.JetBrains), project, file, null));
         Assert.Equal(["/r", "/r/src/a.ts:42"], Editors.Arguments(Of(EditorFamily.Zed), project, file, 42));

@@ -76,7 +76,7 @@ public class SourceListTests
         var file = Path.Combine(root, "src", "orders.ts");
         var action = Assert.Single(actions);
         Assert.Equal((LinkKind.Editor, file, "code.exe"), (action.Kind, action.Target, action.App));
-        Assert.Equal([Path.GetFullPath(root), "-g", $"{file}:42"], action.Arguments);
+        Assert.Equal(["-g", $"{file}:42"], action.Arguments);
     }
 
     [AvaloniaFact]

@@ -101,12 +101,12 @@ public static class Editors
 
     /// <summary>
     /// The arguments that open <paramref name="file"/> (a path on disk inside <paramref name="project"/>, the folder that holds flowy/) in
-    /// <paramref name="editor"/>, at <paramref name="line"/> when there is one: with the project, so the file opens in the window that has it, where the
-    /// editor's command line can say both.
+    /// <paramref name="editor"/>, at <paramref name="line"/> when there is one. VS Code-family editors take only <c>-g</c> and the file so they
+    /// match an existing window containing the file instead of spawning a new window.
     /// </summary>
     public static List<string> Arguments(EditorApp editor, string project, string file, int? line) => editor.Family switch
     {
-        EditorFamily.VsCode => [project, "-g", line is { } n ? $"{file}:{n}" : file],
+        EditorFamily.VsCode => ["-g", line is { } n ? $"{file}:{n}" : file],
         EditorFamily.JetBrains => line is { } n ? [project, "--line", n.ToString(System.Globalization.CultureInfo.InvariantCulture), file] : [project, file],
         EditorFamily.Zed or EditorFamily.Sublime => [project, line is { } n ? $"{file}:{n}" : file],
         EditorFamily.VisualStudio => ["/Edit", file],
