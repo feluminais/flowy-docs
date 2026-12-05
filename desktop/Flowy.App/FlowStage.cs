@@ -81,13 +81,38 @@ internal static class FlowStage
         var progress = Captions.ProgressOf(flow, stops);
         // A cell takes the mark of the steps of its stop (by file step number), when a comparison is marking this flow.
         var cells = changes is null ? null : progress.Cells.Select(c => CompareUi.ChangeOfStop(stops[c.Stop].Steps, changes)).ToList();
-        var card = new PlayerView(string.IsNullOrEmpty(flow.Name) ? id : flow.Name, index, stops.Count, stop.Kind, caption, progress, showsPause, moves, trail, steps, states, cells, channels, auto) { FlowId = id, Code = flow.Code };
+        var stepHints = stops.Select((s, k) => StepHint(model, flow, s, k, shown)).ToList();
+        var card = new PlayerView(string.IsNullOrEmpty(flow.Name) ? id : flow.Name, index, stops.Count, stop.Kind, caption, progress, showsPause, moves, trail, steps, states, cells, channels, auto) { FlowId = id, Code = flow.Code, StepHints = stepHints };
         var marks = stop.Steps
             .Select((i, n) => (Placed: shown?.Ends[i], Text: n < caption.Marks.Count ? caption.Marks[n] : ""))
             .Where(x => x.Placed is not null && x.Text != "" && stop.Kind is not null)
             .Select(x => new CanvasView.Mark(x.Placed!.Value.From, x.Placed.Value.To, x.Text, stop.Kind!))
             .ToList();
         return (card, marks);
+    }
+
+    /// <summary>Short hover hint for a stop in the progress bar: step number, endpoints and summary text.</summary>
+    internal static string StepHint(Model model, Flow flow, Stop stop, int index, Playing? shown)
+    {
+        if (stop.Steps.Count == 1)
+        {
+            var i = stop.Steps[0];
+            var step = flow.Steps[i];
+            var ends = step.From is null ? "" : Views.StepEnds(model, step.From, step.To, shown?.Ends[i]);
+            var head = ends != "" ? $"Step {index + 1}: {ends}" : $"Step {index + 1}";
+            var text = (step.Text ?? "").Trim();
+            return text != "" ? $"{head}\n{text}" : head;
+        }
+        var lines = new List<string> { $"Step {index + 1}" };
+        foreach (var i in stop.Steps)
+        {
+            var step = flow.Steps[i];
+            var ends = step.From is null ? "" : Views.StepEnds(model, step.From, step.To, shown?.Ends[i]);
+            var text = (step.Text ?? "").Trim();
+            var line = ends != "" && text != "" ? $"{ends}: {text}" : ends != "" ? ends : text;
+            if (line != "") lines.Add(line);
+        }
+        return string.Join("\n", lines);
     }
 
     /// <summary>

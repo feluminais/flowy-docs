@@ -269,6 +269,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
             if (TopLevel.GetTopLevel(this) is not { } top) return;
             top.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Bubble);
             top.AddHandler(KeyDownEvent, OnSpaceDown, RoutingStrategies.Tunnel);
+            top.AddHandler(KeyDownEvent, OnArrowDown, RoutingStrategies.Tunnel);
             top.AddHandler(KeyUpEvent, OnSpaceUp, RoutingStrategies.Tunnel);
         };
         DetachedFromVisualTree += (_, e) =>
@@ -276,6 +277,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
             if (e.RootVisual is not Interactive top) return;
             top.RemoveHandler(KeyDownEvent, OnKeyDown);
             top.RemoveHandler(KeyDownEvent, OnSpaceDown);
+            top.RemoveHandler(KeyDownEvent, OnArrowDown);
             top.RemoveHandler(KeyUpEvent, OnSpaceUp);
         };
         ActualThemeVariantChanged += (_, _) => Refresh();

@@ -41,6 +41,9 @@ internal sealed record PlayerView(
 
     /// <summary>The flow's <c>code</c> as the file held it, drawn at the foot of the card under Flow source.</summary>
     public object? Code { get; init; }
+
+    /// <summary>Instant hover hint for each stop in the progress bar, indexed by stop number.</summary>
+    public IReadOnlyList<string>? StepHints { get; init; }
 }
 
 /// <summary>
@@ -268,7 +271,7 @@ internal sealed class PlayerCard : Border
     /// the lane on show (the first lane outside the branch), which of how many it is, and a dot for each lane (see <see cref="Captions.LaneRows"/>); an "only if" is
     /// dashed. A cell says its lane and a group says what it means when you point at it.
     /// </summary>
-    private Control Bar(Progress progress, int now, IReadOnlyList<Change?>? changes)
+    private Control Bar(Progress progress, int now, IReadOnlyList<Change?>? changes, IReadOnlyList<string>? stepHints)
     {
         _cells.Clear();
         _fill = null;
@@ -307,10 +310,18 @@ internal sealed class PlayerCard : Border
             var change = ChangeAt(cell);
             if (change is { } kind) segment.Classes.Add("chg-" + BoxControl.Word(kind));
             // A strip four pixels high is hard to point at, so each sits in a taller one that takes the pointer.
-            var hit = new Border { Background = Brushes.Transparent, Padding = new Thickness(0, 2), Child = segment };
+            var hit = new Border { Background = Brushes.Transparent, Padding = new Thickness(0, 5), Child = segment };
+            hit.Classes.Add("cellhit");
             _cells.Add((hit, cell.Stop));
-            var title = string.Join(", ", new[] { cell.Title, change is { } named ? CompareUi.Name(named) : "" }.Where(t => t != ""));
-            if (title != "") ToolTip.SetTip(hit, title);
+            var hint = stepHints is not null && cell.Stop >= 0 && cell.Stop < stepHints.Count ? stepHints[cell.Stop] : "";
+            var meta = string.Join(", ", new[] { cell.Title, change is { } named ? CompareUi.Name(named) : "" }.Where(t => t != ""));
+            var title = hint != "" && meta != "" ? $"{hint}\n{meta}" : hint != "" ? hint : meta;
+            if (title != "")
+            {
+                ToolTip.SetTip(hit, title);
+                ToolTip.SetShowDelay(hit, 0);
+                ToolTip.SetBetweenShowDelay(hit, 0);
+            }
             return hit;
         }
         var parts = new List<(int At, int Group)>();
@@ -681,22 +692,30 @@ internal sealed class PlayerCard : Border
         return (top, column, flowSource);
     }
 
-    /// <summary>The bar, which takes a click or a drag: its cells are four pixels high, so the part that takes the pointer reaches 8 more each way.</summary>
+    /// <summary>The bar, which takes a click or a drag: during play a press starts the step from its beginning; while paused it seeks precisely.</summary>
     private Control BarControl(PlayerView v)
     {
-        var bar = new Border { Background = Brushes.Transparent, Child = Bar(v.Progress, v.Stop, v.Changes), Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(0, 8), VerticalAlignment = VerticalAlignment.Center };
+        var bar = new Border { Background = Brushes.Transparent, Child = Bar(v.Progress, v.Stop, v.Changes, v.StepHints), Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(0, 5), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(bar, "Step");
         AutomationProperties.SetHelpText(bar, $"Step {v.Stop + 1} of {v.Count}");
         bar.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            e.Pointer.Capture(this); // the card is rebuilt as the drag goes through the stops: the card, not the bar, keeps the pointer
-            _dragging = true;
-            // The cell under the pointer is read before the player holds: holding can rebuild the card (Pause becomes Play), and the new cells have no place yet.
             var at = e.GetPosition(this);
             var hit = CellAt(CellBoxes(), at.X, at.Y);
-            ScrubStart?.Invoke();
-            if (hit is { } cell) ScrubTo?.Invoke(cell.Stop, cell.Fraction);
+            if (Clock?.Paused == true)
+            {
+                e.Pointer.Capture(this); // the card is rebuilt as the drag goes through the stops: the card, not the bar, keeps the pointer
+                _dragging = true;
+                // The cell under the pointer is read before the player holds: holding can rebuild the card (Pause becomes Play), and the new cells have no place yet.
+                ScrubStart?.Invoke();
+                if (hit is { } cell) ScrubTo?.Invoke(cell.Stop, cell.Fraction);
+            }
+            else if (hit is { } cell)
+            {
+                if (cell.Stop == v.Stop) Replay?.Invoke();
+                else GoTo?.Invoke(cell.Stop);
+            }
             e.Handled = true;
         };
         return bar;
@@ -704,12 +723,24 @@ internal sealed class PlayerCard : Border
 
     private Border ResizeSash()
     {
+        var line = new Border
+        {
+            Height = 2,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+        };
+        line.Classes.Add("playersash-line");
         var sash = new Border
         {
-            Height = 6,
+            Height = 10,
+            Margin = new Thickness(0, -5, 0, 0),
+            Background = Brushes.Transparent,
             Cursor = new Cursor(StandardCursorType.SizeNorthSouth),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Top,
+            ZIndex = 10,
+            Child = line,
         };
         sash.Classes.Add("playersash");
         AutomationProperties.SetName(sash, "Resize flow player");
@@ -838,15 +869,10 @@ internal sealed class PlayerCard : Border
             };
             dock.Children.Add(middle);
         }
-        var padded = new Border { Padding = new Thickness(16, s_folded ? 8 : 4, 16, 10), Child = dock };
-        var frame = new DockPanel();
-        if (!s_folded)
-        {
-            var sash = ResizeSash();
-            DockPanel.SetDock(sash, Dock.Top);
-            frame.Children.Add(sash);
-        }
+        var padded = new Border { Padding = new Thickness(16, 8, 16, 12), Child = dock };
+        var frame = new Grid();
         frame.Children.Add(padded);
+        if (!s_folded) frame.Children.Add(ResizeSash());
         _bodyHost = new Border { Child = frame };
         ApplyBodyHeight();
         if (_branchGroup is { } bg && (bg < 0 || bg >= v.Progress.Brackets.Count || v.Progress.Brackets[bg].Kind != "branch")) _branchGroup = null;

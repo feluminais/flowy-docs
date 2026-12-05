@@ -505,4 +505,125 @@ public class PlayerSizeTests
         Assert.Contains(States.Tips["degraded"], tips);
         Assert.Contains(tips, t => t is not null && t.Contains("Checkout inside:", StringComparison.Ordinal));
     }
+
+    [AvaloniaFact]
+    public void Arrow_keys_step_the_flow_when_focus_is_on_step_text_inside_scroll_viewer()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        reader.Play("checkout", 1);
+        Settle(window);
+
+        var text = reader.Card.GetVisualDescendants().OfType<SelectableTextBlock>().First();
+        Assert.True(text.Focus(NavigationMethod.Pointer));
+
+        window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+        Settle(window);
+        Assert.Equal(0, reader.PlayingStep);
+
+        var text2 = reader.Card.GetVisualDescendants().OfType<SelectableTextBlock>().First();
+        Assert.True(text2.Focus(NavigationMethod.Pointer));
+
+        window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        Settle(window);
+        Assert.Equal(1, reader.PlayingStep);
+
+        window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+        Settle(window);
+        Assert.Equal(2, reader.PlayingStep);
+
+        window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+        Settle(window);
+        Assert.Equal(1, reader.PlayingStep);
+    }
+
+    [AvaloniaFact]
+    public void Progress_cells_have_instant_step_hints_with_endpoints_and_text()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        reader.Play("checkout", 0);
+        Settle(window);
+
+        var hits = BarOf(reader.Card).GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("cellhit")).ToList();
+        Assert.Equal(3, hits.Count);
+        foreach (var hit in hits)
+        {
+            Assert.Equal(0, ToolTip.GetShowDelay(hit));
+            Assert.Equal(0, ToolTip.GetBetweenShowDelay(hit));
+        }
+        var tip0 = ToolTip.GetTip(hits[0]) as string;
+        var tip1 = ToolTip.GetTip(hits[1]) as string;
+        Assert.NotNull(tip0);
+        Assert.Contains("Step 1", tip0);
+        Assert.Contains("Opens", tip0);
+        Assert.NotNull(tip1);
+        Assert.Contains("Step 2", tip1);
+        Assert.Contains("App", tip1);
+        Assert.Contains("API", tip1);
+    }
+
+    [AvaloniaFact]
+    public void Clicking_a_step_during_play_starts_from_beginning_and_only_pause_seeks_precisely()
+    {
+        Environment.SetEnvironmentVariable("FLOWY_REDUCE_MOTION", "0");
+        try
+        {
+            var (temp, window, reader) = Open();
+            using var _ = temp;
+            reader.Play("checkout", 0);
+            Settle(window);
+
+            // While playing, clicking 75% across step 2 starts step 2 from 0 (beginning).
+            var segs = BarOf(reader.Card).GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("seg")).ToList();
+            var pt = segs[1].TranslatePoint(new Point(segs[1].Bounds.Width * 0.75, segs[1].Bounds.Height / 2), window)!.Value;
+            window.MouseDown(pt, MouseButton.Left);
+            window.MouseUp(pt, MouseButton.Left);
+            Settle(window);
+            Assert.Equal(1, reader.PlayingStep);
+            Assert.False(reader.Card.Clock!.Paused);
+            Assert.True(reader.Card.Clock.Elapsed < reader.Card.Clock.Length * 0.25, $"expected step to start from beginning, got {reader.Card.Clock.Elapsed} / {reader.Card.Clock.Length}");
+
+            // Pause, then clicking 50% across step 2 seeks precisely to ~50%.
+            window.PressSpace();
+            Settle(window);
+            Assert.True(reader.Card.Clock.Paused);
+            segs = BarOf(reader.Card).GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("seg")).ToList();
+            var mid = segs[1].TranslatePoint(new Point(segs[1].Bounds.Width * 0.5, segs[1].Bounds.Height / 2), window)!.Value;
+            window.MouseDown(mid, MouseButton.Left);
+            window.MouseUp(mid, MouseButton.Left);
+            Settle(window);
+            Assert.True(reader.Card.Clock.Paused);
+            Assert.InRange(reader.Card.Clock.Elapsed, reader.Card.Clock.Length * 0.4, reader.Card.Clock.Length * 0.6);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("FLOWY_REDUCE_MOTION", "1");
+        }
+    }
+
+    [AvaloniaFact]
+    public void Resize_sash_hitbox_straddles_top_edge_with_thin_highlight_line()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        reader.Play("checkout", 0);
+        Settle(window);
+
+        var sash = reader.Card.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("playersash"));
+        var line = sash.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("playersash-line"));
+        Assert.Equal(10, sash.Height);
+        Assert.Equal(new Thickness(0, -5, 0, 0), sash.Margin);
+        Assert.Equal(2, line.Height);
+
+        var before = reader.Card.Bounds.Height;
+        var cardTop = reader.Card.TranslatePoint(new Point(reader.Card.Bounds.Width / 2, 0), window)!.Value;
+        // Start dragging 3 px above the top edge of the card.
+        var above = new Point(cardTop.X, cardTop.Y - 3);
+        window.MouseDown(above, MouseButton.Left);
+        window.MouseMove(new Point(above.X, above.Y - 40));
+        window.MouseUp(new Point(above.X, above.Y - 40), MouseButton.Left);
+        Settle(window);
+        Assert.True(reader.Card.Bounds.Height >= before + 30, $"expected card to grow when dragged from above top edge: {before} -> {reader.Card.Bounds.Height}");
+    }
 }

@@ -107,6 +107,29 @@ internal sealed partial class ReaderView
         e.Handled = true;
     }
 
+    /// <summary>
+    /// Left and Right step the flow (or load run / failures) before a ScrollViewer or SelectableTextBlock can swallow them.
+    /// Controls that legitimately own arrow keys (text boxes, sashes, menus, sliders, Explorer tree, YAML viewer) keep them.
+    /// </summary>
+    private void OnArrowDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Key is not (Key.Left or Key.Right) || e.KeyModifiers != KeyModifiers.None || !IsVisible || _folder is null) return;
+        if (OwnsArrows(e.Source)) return;
+        OnKeyDown(sender, e);
+    }
+
+    private bool OwnsArrows(object? source)
+    {
+        if (_nav.Explorer.Holds(source)) return true;
+        if (source is not Visual v) return false;
+        if (_nav.Yaml.IsVisible && (ReferenceEquals(v, _nav.Yaml) || v.GetVisualAncestors().Contains(_nav.Yaml))) return true;
+        for (Visual? cur = v; cur is not null; cur = cur.GetVisualParent())
+        {
+            if (cur is TextBox or Sash or FadeBar or Slider or ComboBox or ComboBoxItem or MenuBase or MenuItem or NativeMenuBar) return true;
+        }
+        return false;
+    }
+
     /// <summary>What the keys of the Performance panel act on while two runs are compared: the pane with the focus, or the run on show in Swap. Null otherwise.</summary>
     private IRunKeys? RunKeys => ComparingRuns && _compareMode.View is { } view ? view.RunTarget : null;
 

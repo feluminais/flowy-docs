@@ -9,8 +9,9 @@
     <Setter Property="Padding" Value="0" />
   </Style>
   <Style Selector="Border.playersash"><Setter Property="Background" Value="Transparent" /></Style>
-  <Style Selector="Border.playersash:pointerover"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
-  <Style Selector="Border.playersash.drag"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Border.playersash-line"><Setter Property="Background" Value="Transparent" /></Style>
+  <Style Selector="Border.playersash:pointerover Border.playersash-line"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Border.playersash.drag Border.playersash-line"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
   <!-- Collapsible Flow source heading button: full width, subtle hover. -->
   <Style Selector="Button.sourcehead">
     <Setter Property="Background" Value="Transparent" />
@@ -25,8 +26,16 @@
     <Setter Property="Background" Value="{DynamicResource LineBrush}" />
     <Setter Property="CornerRadius" Value="2" />
     <Setter Property="Height" Value="4" />
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
   </Style>
   <Style Selector="Border.seg.done"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Border.cellhit:pointerover Border.seg">
+    <Setter Property="Background" Value="{DynamicResource MutedBrush}" />
+    <Setter Property="RenderTransform" Value="scaleY(1.75)" />
+  </Style>
+  <Style Selector="Border.cellhit:pointerover Border.seg.done">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+  </Style>
   <!-- The stop on show: the part its motion has got through, scaled from the left (PlayerCard.FollowFill). -->
   <Style Selector="Border.fill"><Setter Property="Background" Value="{DynamicResource AccentBrush}" /><Setter Property="CornerRadius" Value="2" /></Style>
   <!-- The speed buttons: the one chosen stands on the tint, its words in the text colour and bold (the accent on the tint is too faint for words). -->

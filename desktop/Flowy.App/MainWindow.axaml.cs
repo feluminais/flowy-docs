@@ -73,6 +73,12 @@ public partial class MainWindow : Window, IDisposable
         _stage.Children.Add(_welcome);
         _frame.Children.Add(_stage);
         Content = _frame;
+        ApplyOffScreenMargin(IsExtendedIntoWindowDecorations, OffScreenMargin);
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == OffScreenMarginProperty || e.Property == IsExtendedIntoWindowDecorationsProperty || e.Property == WindowStateProperty)
+                ApplyOffScreenMargin(IsExtendedIntoWindowDecorations, OffScreenMargin);
+        };
         _strip.Picked += Pick;
         _strip.CloseAsked += CloseTab;
         _strip.CloseOthersAsked += CloseOthers;
@@ -91,6 +97,11 @@ public partial class MainWindow : Window, IDisposable
                 if (item.TryGetLocalPath() is { } path && Directory.Exists(path)) await _shell.OpenAsync(path, this);
         });
     }
+
+    /// <summary>Keeps the window's content inside the visible screen when Windows extends a maximized frame off-screen.</summary>
+    internal void ApplyOffScreenMargin(bool extended, Thickness margin) => _frame.Margin = extended && WindowState != WindowState.FullScreen ? margin : default;
+
+    internal Thickness FrameMargin => _frame.Margin;
 
     /// <summary>The model folder on show, or null while no tab is open.</summary>
     internal string? Dir => _active?.Dir;

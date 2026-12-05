@@ -445,8 +445,9 @@ svg { flex: none; }
 /* The strip never grows past the canvas: its chips, flow source and controls stay, and what is between them scrolls. */
 .player > * { flex: none; }
 .player > .player-body { flex: 1 1 auto; min-height: 56px; overflow-y: auto; margin: 0 -16px; padding: 0 16px; }
-.player-sash { position: absolute; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; z-index: 6; touch-action: none; }
-.player-sash:hover, .player-sash.drag { background: var(--accent); }
+.player-sash { position: absolute; top: -5px; left: 0; right: 0; height: 10px; cursor: ns-resize; z-index: 6; touch-action: none; }
+.player-sash::after { content: ''; position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: transparent; pointer-events: none; }
+.player-sash:hover::after, .player-sash.drag::after { background: var(--accent); }
 .source-list.collapsible { margin-top: 2px; }
 .source-toggle { display: flex; align-items: center; gap: 6px; width: 100%; padding: 4px 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font: inherit; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
 .source-toggle:hover { background: var(--hover); color: var(--fg); }
@@ -481,7 +482,8 @@ svg { flex: none; }
 .player-buttons .speed button { padding-inline: 7px; font-variant-numeric: tabular-nums; }
 .player-buttons .speed button[aria-pressed='true'] { color: var(--fg); font-weight: 600; } /* the accent on the tint is too faint for text */
 /* How far a flow has got: a cell a stop, filled up to the one shown. A repeat or parallel group is a box with the line that says what it is at its foot, and a box that may stop early is dashed. A branch is a fork (below). */
-.progress { display: flex; align-items: flex-start; gap: 3px; margin: 8px 0; }
+.progress { position: relative; display: flex; align-items: flex-start; gap: 3px; margin: 8px 0; }
+.step-hint { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); background: var(--box); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 12px; line-height: 1.35; white-space: pre-line; max-width: 280px; pointer-events: none; z-index: 20; box-shadow: 0 4px 12px rgba(0, 0, 0, .2); }
 /* The cells are four pixels high: the strip that takes a click or a drag is 20, in the room the bar's margins already gave it. */
 .progress[role='slider'] { margin: 0; padding: 8px 0; }
 .progress .stretch { display: grid; min-width: 0; }
@@ -491,9 +493,11 @@ svg { flex: none; }
 .bracket.branch-pick { border: 0; border-radius: 4px; background: none; padding: 1px 4px; font: inherit; font-size: 10.5px; color: var(--muted); cursor: pointer; }
 .bracket.branch-pick:hover, .bracket.branch-pick[aria-expanded='true'] { background: var(--tint); color: var(--accent); }
 .progress .runs { display: grid; gap: 2px 3px; }
-.progress .cell { position: relative; height: 4px; border-radius: 2px; background: var(--line); }
-.progress .cell::after { content: ''; position: absolute; inset: -1px 0; } /* a strip four pixels high is hard to point at: its hover text comes from a taller one */
+.progress .cell { position: relative; height: 4px; border-radius: 2px; background: var(--line); transform-origin: center; }
+.progress .cell::after { content: ''; position: absolute; inset: -5px 0; } /* a strip four pixels high is hard to point at: its hover text comes from a taller one */
+.progress .cell:hover { transform: scaleY(1.75); background: var(--muted); }
 .progress .cell.done { background: var(--accent); }
+.progress .cell.done:hover { background: var(--accent); }
 .progress .cell.now { background: linear-gradient(to right, var(--accent) calc(var(--fill, 1) * 100%), var(--line) 0); }
 .progress[role='slider'] { cursor: pointer; touch-action: none; border-radius: 3px; }
 .progress[role='slider']:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

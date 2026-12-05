@@ -4,6 +4,7 @@ using Avalonia.Controls.Chrome;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Flowy.Core;
 using Xunit;
 
 namespace Flowy.App.Tests;
@@ -42,5 +43,24 @@ public class TitleRowTests
         window.WindowState = WindowState.FullScreen;
         row.Show(true, new Thickness(0, 30, 0, 0));
         Assert.False(row.IsTitleBar);
+    }
+
+    [AvaloniaFact]
+    public void Maximized_extended_window_insets_frame_by_off_screen_margin_and_clears_it_in_fullscreen()
+    {
+        using var temp = new TempFolder();
+        var shell = new Shell(new UserStateStore(Path.Combine(temp.Path, "state.json")));
+        var window = new MainWindow(shell);
+        window.WindowState = WindowState.Maximized;
+        window.ApplyOffScreenMargin(true, new Thickness(8));
+        Assert.Equal(new Thickness(8), window.FrameMargin);
+
+        window.WindowState = WindowState.FullScreen;
+        window.ApplyOffScreenMargin(true, new Thickness(8));
+        Assert.Equal(default, window.FrameMargin);
+
+        window.ApplyOffScreenMargin(false, new Thickness(8));
+        Assert.Equal(default, window.FrameMargin);
+        window.Dispose();
     }
 }

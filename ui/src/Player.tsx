@@ -151,28 +151,56 @@ function minPlayerHeight(hasSource: boolean, sourceOpen: boolean, narrow: boolea
   return chrome + MIN_BODY_HEIGHT + source
 }
 
+/** Short hover hint for a stop in the progress bar: step number, endpoints and summary text. */
+function stepHint(model: Model, flow: Flow, stop: Stop, index: number, ends: Place[]): string {
+  if (stop.steps.length === 1) {
+    const i = stop.steps[0]
+    const step = flow.steps[i]
+    const pair = step.from === undefined ? '' : stepEnds(model, step, ends[i])
+    const head = pair !== '' ? `Step ${index + 1}: ${pair}` : `Step ${index + 1}`
+    const text = (step.text ?? '').trim()
+    return text !== '' ? `${head}\n${text}` : head
+  }
+  const lines = [`Step ${index + 1}`]
+  for (const i of stop.steps) {
+    const step = flow.steps[i]
+    const pair = step.from === undefined ? '' : stepEnds(model, step, ends[i])
+    const text = (step.text ?? '').trim()
+    const line = pair !== '' && text !== '' ? `${pair}: ${text}` : pair || text
+    if (line !== '') lines.push(line)
+  }
+  return lines.join('\n')
+}
+
 /**
  * How far a flow has got: a cell for each stop, filled up to the stop shown. A repeat or parallel group is boxed, with the line that says
  * what it is at the foot of the box, and a box with an `until` is dashed (it may stop before its last time). A branch with multiple paths
  * puts a clickable path selector right under its cells. In a comparison, a cell takes the colour of what differs at its stop (`changes`, by file step number).
  */
-function Bar({ progress, now, stops, changes, clock, scrub, openBranch, onToggleBranch }: {
-  progress: Progress; now: number; stops: Stop[]; changes?: Record<number, Change>; clock: PlayerClock; scrub: Scrub
-  openBranch: number | null; onToggleBranch: (group: number) => void
+function Bar({ model, flow, ends, progress, now, stops, changes, clock, scrub, onStep, onReplay, openBranch, onToggleBranch }: {
+  model: Model; flow: Flow; ends: Place[]; progress: Progress; now: number; stops: Stop[]; changes?: Record<number, Change>; clock: PlayerClock; scrub: Scrub
+  onStep: (stop: number) => void; onReplay: () => void; openBranch: number | null; onToggleBranch: (group: number) => void
 }) {
   const bar = useRef<HTMLDivElement>(null)
   useFill(bar, clock, now)
   const dragging = useRef(false)
+  const [hovered, setHovered] = useState<{ stop: number; text: string; left: number } | null>(null)
   const seekTo = (e: ReactPointerEvent<HTMLDivElement>) => {
     const at = cellAt(e.currentTarget, e.clientX, e.clientY)
     if (at) scrub.to(at.stop, at.fraction)
   }
   const press = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
-    e.currentTarget.setPointerCapture(e.pointerId)
-    dragging.current = true
-    scrub.start()
-    seekTo(e)
+    const at = cellAt(e.currentTarget, e.clientX, e.clientY)
+    if (clock.paused) {
+      e.currentTarget.setPointerCapture(e.pointerId)
+      dragging.current = true
+      scrub.start()
+      if (at) scrub.to(at.stop, at.fraction)
+    } else if (at) {
+      if (at.stop === now) onReplay()
+      else onStep(at.stop)
+    }
   }
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (dragging.current) seekTo(e)
@@ -213,12 +241,22 @@ function Bar({ progress, now, stops, changes, clock, scrub, openBranch, onToggle
   const cell = (c: Progress['cells'][number], row: number) => {
     const className = ['cell', c.stop < now ? 'done' : '', c.stop === now ? 'now' : ''].filter(Boolean).join(' ')
     const change = changes && changeOfStop(stops[c.stop]?.steps ?? [], changes)
-    const title = [c.title, change && CHANGE_NAMES[change]].filter(Boolean).join(', ')
-    return <span key={c.stop} data-stop={c.stop} title={title || undefined} data-change={change} className={className} style={{ gridColumn: c.col - (c.group >= 0 ? progress.brackets[c.group].from : c.col) + 1, gridRow: row }} />
+    const hint = c.stop >= 0 && c.stop < stops.length ? stepHint(model, flow, stops[c.stop], c.stop, ends) : ''
+    const meta = [c.title, change && CHANGE_NAMES[change]].filter(Boolean).join(', ')
+    const text = [hint, meta].filter(Boolean).join('\n')
+    const enter = (e: ReactPointerEvent<HTMLSpanElement>) => {
+      if (!text || !bar.current) return
+      const br = bar.current.getBoundingClientRect()
+      const cr = e.currentTarget.getBoundingClientRect()
+      setHovered({ stop: c.stop, text, left: cr.left - br.left + cr.width / 2 })
+    }
+    const leave = () => setHovered(cur => cur?.stop === c.stop ? null : cur)
+    return <span key={c.stop} data-stop={c.stop} data-change={change} className={className} style={{ gridColumn: c.col - (c.group >= 0 ? progress.brackets[c.group].from : c.col) + 1, gridRow: row }} onPointerEnter={enter} onPointerLeave={leave} />
   }
   return (
     <div ref={bar} className="progress" role="slider" tabIndex={0} aria-label="Step" aria-valuemin={1} aria-valuemax={stops.length} aria-valuenow={now + 1}
-      aria-valuetext={`Step ${now + 1} of ${stops.length}`} onPointerDown={press} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+      aria-valuetext={`Step ${now + 1} of ${stops.length}`} onPointerDown={press} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onPointerLeave={() => setHovered(null)}>
+      {hovered && <div className="step-hint" role="tooltip" style={{ left: hovered.left }}>{hovered.text}</div>}
       {parts.map((part, i) => {
         if (part.plain) return <div key={part.at} className="stretch" style={{ flex: 1 }}>{(plainAt.get(part.at) ?? []).map(c => cell(c, 1))}</div>
         const b = progress.brackets[part.group]
@@ -441,7 +479,7 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
           <span className="same-width"><span className={showsPause ? undefined : 'ghost'} aria-hidden={!showsPause}>Pause</span><span className={showsPause ? 'ghost' : undefined} aria-hidden={showsPause}>Play</span></span>
         </button>
         <button disabled={stop === stops.length - 1} onClick={() => onStep(stop + 1)}><StepForward size={16} /><span className="word">Next</span></button>
-        <Bar progress={progress} now={stop} stops={stops} changes={changes} clock={clock} scrub={scrub} openBranch={openBranch} onToggleBranch={g => setOpenBranch(cur => cur === g ? null : g)} />
+        <Bar model={model} flow={flow} ends={ends} progress={progress} now={stop} stops={stops} changes={changes} clock={clock} scrub={scrub} onStep={onStep} onReplay={onReplay} openBranch={openBranch} onToggleBranch={g => setOpenBranch(cur => cur === g ? null : g)} />
         <button aria-label="Autoplay" aria-pressed={autoplay} title="Autoplay (A)" onClick={onAutoplay}><Autoplay size={16} /></button>
         <button aria-label="Repeat" aria-pressed={repeat} disabled={!moving || autoplay} title={!moving ? STILL : autoplay ? 'Autoplay is on' : repeat ? 'Repeating: plays again after a rest' : 'Repeat: play again after a rest'} onClick={onRepeat}><RepeatStep size={16} /></button>
         <div className="speed" role="group" aria-label="Speed" title="Speed (S)">
