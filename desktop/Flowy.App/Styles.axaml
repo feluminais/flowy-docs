@@ -265,6 +265,9 @@
   </Style>
   <Style Selector="Button.tool:pointerover Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource FgBrush}" /></Style>
   <Style Selector="Button.tool:pointerover TextBlock.btntext"><Setter Property="Foreground" Value="{DynamicResource FgBrush}" /></Style>
+  <!-- Fluent shrinks a pressed button to 98% about its centre. A row or heading as wide as its panel then loses 20 px or more at each end, and a release there
+       misses the button, so the click is lost. A pressed button keeps its size; its tint says it is pressed. -->
+  <Style Selector=":is(Button):pressed"><Setter Property="RenderTransform" Value="none" /></Style>
   <Style Selector="Button.tool:pressed /template/ ContentPresenter, Button.tool.pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentTintBrush}" />
     <Setter Property="BorderBrush" Value="Transparent" />

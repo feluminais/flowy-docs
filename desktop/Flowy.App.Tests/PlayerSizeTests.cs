@@ -474,6 +474,48 @@ public class PlayerSizeTests
         Assert.True(reader.Card.Bounds.Height > smallHeight + 40);
     }
 
+    /// <summary>
+    /// A press on the Flow source chevron opens it. Fluent's pressed button shrank to 98% about its centre, which on a heading as wide as the card
+    /// pulled its first 20 px out from under the pointer, so the release missed the button and the click was lost. No button shrinks when pressed.
+    /// </summary>
+    [AvaloniaFact]
+    public void Flow_source_opens_from_a_click_on_its_chevron_and_a_pressed_button_keeps_its_size()
+    {
+        using var temp = new TempFolder();
+        var dir = Path.Combine(temp.Path, "flowy");
+        Directory.CreateDirectory(Path.Combine(dir, "flows"));
+        File.WriteAllText(Path.Combine(dir, "model.yaml"), Source);
+        File.WriteAllText(Path.Combine(dir, "flows", "with-code.yaml"), """
+            name: With code
+            view: shop
+            code: [src/a.ts, src/b.ts, src/c.ts]
+            steps:
+              - { from: app, text: Opens }
+            """);
+        var reader = new ReaderView();
+        var window = new Window { Width = 1200, Height = 800, Content = reader };
+        window.Show();
+        reader.Load(FolderLoader.Load(dir), dir);
+        reader.GoTo("shop");
+        reader.Play("with-code", 0);
+        Settle(window);
+
+        var toggle = Named(reader.Card, "Flow source")!;
+        var at = toggle.TranslatePoint(new Point(6, toggle.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        for (var i = 0; i < 30; i++)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+        }
+        Assert.True(toggle.IsPressed);
+        var scale = toggle.RenderTransform?.Value.M11 ?? 1;
+        Assert.True(scale == 1, $"the pressed heading is scaled to {scale}");
+        window.MouseUp(at, MouseButton.Left);
+        Settle(window);
+        Assert.Equal("Expanded", AutomationProperties.GetItemStatus(Named(reader.Card, "Flow source")!));
+    }
+
     [AvaloniaFact]
     public void Resizing_persists_within_the_flow_and_resets_when_reopened()
     {
