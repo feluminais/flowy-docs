@@ -201,10 +201,11 @@ test('Turning Repeat off and on while paused keeps the frozen moment', async ({ 
 
 test('A click a few pixels off the bar still goes to the step and the moment under the pointer', async ({ page }) => {
   await openFlow(page)
+  await button(page, 'Pause').click()
   const cell = (await player(page).locator('.progress .cell[data-stop="1"]').boundingBox())!
   await page.mouse.click(cell.x + cell.width / 2, cell.y - 6) // above the four-pixel cell
   await expect(player(page)).toContainText('Step 2 of')
-  await button(page, 'Pause').or(button(page, 'Play')).waitFor()
+  await button(page, 'Play').waitFor()
   const fill = Number(await player(page).locator('.progress .cell.now').evaluate(e => (e as HTMLElement).style.getPropertyValue('--fill')))
   expect(fill).toBeGreaterThan(0.3) // from the middle of the step, not its start
 })
@@ -226,10 +227,10 @@ test('The card keeps one size and one top edge through a flow', async ({ page })
 })
 
 test('A stop taller than the limit makes the card taller for that stop only, and the buttons stay put', async ({ page }) => {
-  await page.setViewportSize({ width: 640, height: 900 }) // a strip narrow enough that the two lanes' words run past the limit
+  await page.setViewportSize({ width: 720, height: 900 }) // wide enough for two columns, narrow enough that the two lanes' words run past the limit
   await page.goto('/#ordering/stripe-webhook') // three short stops, then one with two lanes
   await player(page).waitFor()
-  expect(await player(page).locator('.player-stop').first().evaluate(e => (e as HTMLElement).style.minHeight)).toBe('180px')
+  expect(await player(page).evaluate(e => (e as HTMLElement).style.minHeight)).toBe('230px')
   const heights: number[] = []
   const feet = new Set<number>()
   for (let k = 0; k < 4; k++) {

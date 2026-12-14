@@ -71,7 +71,9 @@ test('the key of states draws each mark small and names the shape inside that is
     expect(box.width).toBeLessThan(14) // the ring is 14 wide: the drawing in it must not take the outline's 26 by 16
     expect(box.height).toBeLessThan(14)
   }
-  await expect(page.locator('.react-flow__node[data-id="order-api"] .state-glyph')).toHaveAttribute('title', 'Degraded inside: Checkout')
+  const glyph = page.locator('.react-flow__node[data-id="order-api"] .state-glyph')
+  await expect(glyph).toHaveAttribute('aria-label', 'Degraded inside: Checkout')
+  await expect(glyph).toHaveAttribute('title', /^Degraded inside: Checkout: /)
 })
 
 test('opening the navigator fits the view beside it, and closing it fits the whole window again', async ({ page }) => {

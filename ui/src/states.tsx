@@ -30,7 +30,9 @@ export function stateTip(mark: StateMark): string {
 /** The state's glyph on a ring in its colour (the ring is dashed when only something inside is in the state). It spins while the state is coming up or restarting. */
 export function StateGlyph({ mark, size = 12, className }: { mark: StateMark; size?: number; className?: string }) {
   const word = stateWord(mark)
-  const tip = `${word}: ${stateTip(mark)}`
+  const raw = STATE_TIPS[mark.state]
+  const detail = raw.charAt(0).toLowerCase() + raw.slice(1)
+  const tip = `${word}: ${detail}`
   return <span className={['state-glyph', className].filter(Boolean).join(' ')} role="img" aria-label={word} title={tip}>{GLYPHS[mark.state as Exclude<StateName, 'running'>](size)}</span>
 }
 

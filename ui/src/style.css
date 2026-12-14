@@ -498,8 +498,8 @@ svg { flex: none; }
 .progress .grp { display: flex; flex-direction: column; gap: 3px; margin: -6px 5px 0; padding: 6px 6px 4px; outline: 1px solid var(--line); outline-offset: -1px; border-radius: 6px; } /* an outline, not a border: a border's width rounds on a scaled screen and pushes the box's line off the plain ones' */
 .progress .grp.maybe { outline-style: dashed; outline-color: var(--muted); }
 /* Clickable branch flow path selector right on the progress bar. */
-.bracket.branch-pick { border: 0; border-radius: 4px; background: none; padding: 1px 4px; font: inherit; font-size: 10.5px; color: var(--muted); cursor: pointer; }
-.bracket.branch-pick:hover, .bracket.branch-pick[aria-expanded='true'] { background: var(--tint); color: var(--accent); }
+.player-buttons .bracket.branch-pick, .bracket.branch-pick { border: 0; border-radius: 4px; background: none; padding: 1px 4px; min-height: 0; height: auto; line-height: 1.2; font: inherit; font-size: 10.5px; color: var(--muted); cursor: pointer; }
+.player-buttons .bracket.branch-pick:hover, .player-buttons .bracket.branch-pick[aria-expanded='true'], .bracket.branch-pick:hover, .bracket.branch-pick[aria-expanded='true'] { background: var(--tint); color: var(--accent); }
 .progress .runs { display: grid; gap: 2px 3px; }
 .progress .cell { position: relative; height: 4px; border-radius: 2px; background: var(--line); transform-origin: center; }
 .progress .cell::after { content: ''; position: absolute; inset: -5px 0; } /* a strip four pixels high is hard to point at: its hover text comes from a taller one */
