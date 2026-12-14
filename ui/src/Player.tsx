@@ -142,13 +142,10 @@ const branchWords = (rows: LaneRow[]): string => {
 
 const DEFAULT_HEIGHT = 230
 const MIN_BODY_HEIGHT = 56
-const COLLAPSED_SOURCE_HEIGHT = 30
-const EXPANDED_SOURCE_MIN_HEIGHT = 104
 
-function minPlayerHeight(hasSource: boolean, sourceOpen: boolean, narrow: boolean): number {
+function minPlayerHeight(narrow: boolean): number {
   const chrome = narrow ? 124 : 96
-  const source = hasSource ? (sourceOpen ? EXPANDED_SOURCE_MIN_HEIGHT : COLLAPSED_SOURCE_HEIGHT) : 0
-  return chrome + MIN_BODY_HEIGHT + source
+  return chrome + MIN_BODY_HEIGHT
 }
 
 /** Short hover hint for a stop in the progress bar: step number, endpoints and summary text. */
@@ -327,11 +324,76 @@ function Chips({ flow, stop, count, caption, kind, progress, compare, legend, gr
   )
 }
 
-type BodyProps = Pick<Props, 'model' | 'flow' | 'stops' | 'stop' | 'ends' | 'caption' | 'progress' | 'marks' | 'channels' | 'onOpenFlow'> & { legend: boolean; grouped: boolean }
+type BodyProps = Pick<Props, 'model' | 'flow' | 'stops' | 'stop' | 'ends' | 'caption' | 'progress' | 'marks' | 'channels' | 'onOpenFlow'> & {
+  legend: boolean; grouped: boolean; hasFlowSource: boolean; flowSourceOpen: boolean; onToggleFlowSource: (open: boolean) => void
+}
 
-/** What the strip shows of one stop between its chips and its controls: the legend, the group's words, the keys and each step. */
-function StopBody({ model, flow, stops, stop, ends, caption, marks, channels, legend, grouped, onOpenFlow }: BodyProps) {
+/** What the strip shows of one stop between its chips and its controls: optional legend, story on the left, and Details + Flow source on the right. */
+function StopBody({ model, flow, stops, stop, ends, caption, marks, channels, legend, grouped, onOpenFlow, hasFlowSource, flowSourceOpen, onToggleFlowSource }: BodyProps) {
   const here = stops[stop]
+  const stepDetails = here.steps.map((i, n) => {
+    const step = flow.steps[i]
+    const sends = stepPayload(model, step)
+    const answer = stepReply(model, step)
+    const hasCode = codeRefsOf(step.code).length > 0
+    const hasAny = Boolean(sends || answer || step.description || hasCode)
+    return { i, n, step, sends, answer, hasCode, hasAny }
+  }).filter(d => d.hasAny)
+  const hasReference = stepDetails.length > 0 || hasFlowSource
+  const story = (
+    <div className="player-story">
+      {caption.text !== '' && <p className="group-text">{caption.text}</p>}
+      <StateKey marks={marks} />
+      <ChannelKey kinds={channels} />
+      {here.steps.map((i, n) => {
+        const step = flow.steps[i]
+        const link = typeof step.flow === 'string' && step.flow.trim() !== '' ? step.flow.trim() : undefined
+        const target = link !== undefined && Object.hasOwn(model.flows, link) ? model.flows[link] : undefined
+        const animation = animationOf(step)
+        const ended = animation && outcomeLine(animation, id => nameOf(model, id))
+        // What a step leaves open or closes is not a failure, so it is told in the accent colour, not the outcome's red.
+        const channel = animation && ended === undefined ? channelLine(animation) : undefined
+        const outcome = ended ?? channel
+        return (
+          <div key={i} className={here.steps.length > 1 ? 'lane-block' : undefined}>
+            {caption.lanes[n] && <p className="lane-name">{caption.lanes[n]}</p>}
+            <p className="player-ends">{stepEnds(model, step, ends[i])}</p>
+            <p>{step.text}</p>
+            {outcome !== undefined && <p className={channel === undefined ? 'player-outcome' : 'player-outcome channel'}>{outcome}</p>}
+            {target && (
+              <div className="player-buttons flow-link">
+                <button disabled={onOpenFlow === undefined || target.steps.length === 0 || !isView(model, target.view)} title={onOpenFlow === undefined ? IN_A_PANE : undefined} onClick={() => onOpenFlow?.(link!)}><Route size={16} />Open flow: {target.name || link}</button>
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+  const reference = hasReference ? (
+    <div className="player-ref">
+      {stepDetails.length > 0 && (
+        <div className="player-details">
+          <div className="player-ref-head">Details</div>
+          {stepDetails.map(({ i, n, step, sends, answer }) => (
+            <div key={i} className="player-detail-item">
+              {here.steps.length > 1 && caption.lanes[n] && <p className="lane-name">{caption.lanes[n]}</p>}
+              {sends && <PayloadRow key={`${stop}-${i}-sends`} shown={sends} />}
+              {answer && <PayloadRow key={`${stop}-${i}-reply`} shown={answer} back />}
+              {step.description && (
+                <details key={`${stop}-${i}`} className="more">
+                  <summary>More</summary>
+                  <Description text={String(step.description)} />
+                </details>
+              )}
+              <SourceList code={step.code} title="Step source" bare inCard />
+            </div>
+          ))}
+        </div>
+      )}
+      {hasFlowSource && <SourceList code={flow.code} title="Flow source" inCard collapsible expanded={flowSourceOpen} onToggle={onToggleFlowSource} />}
+    </div>
+  ) : null
   return (
     <>
       {grouped && legend && (
@@ -347,44 +409,7 @@ function StopBody({ model, flow, stops, stop, ends, caption, marks, channels, le
           })}
         </dl>
       )}
-      {caption.text !== '' && <p className="group-text">{caption.text}</p>}
-      <StateKey marks={marks} />
-      <ChannelKey kinds={channels} />
-      {here.steps.map((i, n) => {
-        const step = flow.steps[i]
-        const link = typeof step.flow === 'string' && step.flow.trim() !== '' ? step.flow.trim() : undefined
-        const target = link !== undefined && Object.hasOwn(model.flows, link) ? model.flows[link] : undefined
-        const animation = animationOf(step)
-        const ended = animation && outcomeLine(animation, id => nameOf(model, id))
-        // What a step leaves open or closes is not a failure, so it is told in the accent colour, not the outcome's red.
-        const channel = animation && ended === undefined ? channelLine(animation) : undefined
-        const outcome = ended ?? channel
-        const sends = stepPayload(model, step)
-        const answer = stepReply(model, step)
-        return (
-          <div key={i} className={here.steps.length > 1 ? 'lane-block' : undefined}>
-            {caption.lanes[n] && <p className="lane-name">{caption.lanes[n]}</p>}
-            <p className="player-ends">{stepEnds(model, step, ends[i])}</p>
-            <p>{step.text}</p>
-            {outcome !== undefined && <p className={channel === undefined ? 'player-outcome' : 'player-outcome channel'}>{outcome}</p>}
-            {/* What the step sends and what comes back, folded away. */}
-            {sends && <PayloadRow key={`${stop}-${i}-sends`} shown={sends} />}
-            {answer && <PayloadRow key={`${stop}-${i}-reply`} shown={answer} back />}
-            {step.description && (
-              <details key={`${stop}-${i}`} className="more">
-                <summary>More</summary>
-                <Description text={String(step.description)} />
-              </details>
-            )}
-            <SourceList code={step.code} title="Step source" bare inCard />
-            {target && (
-              <div className="player-buttons flow-link">
-                <button disabled={onOpenFlow === undefined || target.steps.length === 0 || !isView(model, target.view)} title={onOpenFlow === undefined ? IN_A_PANE : undefined} onClick={() => onOpenFlow?.(link!)}><Route size={16} />Open flow: {target.name || link}</button>
-              </div>
-            )}
-          </div>
-        )
-      })}
+      {reference ? <div className="player-columns">{story}{reference}</div> : story}
     </>
   )
 }
@@ -405,18 +430,18 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
   const body = useRef<HTMLDivElement>(null)
   const section = useRef<HTMLElement>(null)
   const [userHeight, setUserHeight] = useState<number | null>(null)
-  const [flowSourceOpen, setFlowSourceOpen] = useState(false)
+  const [flowSourceOpen, setFlowSourceOpen] = useState(true)
   const [openBranch, setOpenBranch] = useState<number | null>(null)
   const [resizing, setResizing] = useState(false)
   // Reset per-flow UI state when opening another flow.
   useEffect(() => {
     setUserHeight(null)
-    setFlowSourceOpen(false)
+    setFlowSourceOpen(true)
     setOpenBranch(null)
   }, [flow])
   const hasFlowSource = codeRefsOf(flow.code).length > 0
   const narrow = (section.current?.clientWidth ?? 800) < 560
-  const minHeight = minPlayerHeight(hasFlowSource, flowSourceOpen, narrow)
+  const minHeight = minPlayerHeight(narrow)
   const resizeStart = useRef<{ y: number; height: number } | null>(null)
   const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !section.current) return
@@ -461,14 +486,11 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
       {trail && onBack && <button className="trail" onClick={onBack}><ArrowLeft size={14} />Back to “{trail.name}”, step {trail.step}</button>}
       <Chips flow={flow} stop={stop} count={stops.length} caption={caption} kind={here.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} fold={fold} />
       {!folded && (
-        <>
-          <div className="player-body" ref={body}>
-            <div className="player-stop">
-              <StopBody {...shared} stop={stop} caption={caption} marks={marks} channels={channels} />
-            </div>
+        <div className="player-body" ref={body}>
+          <div className="player-stop">
+            <StopBody {...shared} stop={stop} caption={caption} marks={marks} channels={channels} hasFlowSource={hasFlowSource} flowSourceOpen={flowSourceOpen} onToggleFlowSource={setFlowSourceOpen} />
           </div>
-          {hasFlowSource && <SourceList code={flow.code} title="Flow source" inCard collapsible expanded={flowSourceOpen} onToggle={setFlowSourceOpen} />}
-        </>
+        </div>
       )}
       {/* One line: the steps, the bar, then how it plays. A narrow strip puts the bar on a line of its own above the buttons, and keeps their words for a screen reader. */}
       <div className="player-buttons player-controls" onClick={letGo}>

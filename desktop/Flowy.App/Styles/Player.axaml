@@ -21,6 +21,36 @@
     <Setter Property="Cursor" Value="Hand" />
   </Style>
   <Style Selector="Button.sourcehead:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+  <!-- Two-column player layout: reference column (Details and Flow source) beside the story. -->
+  <Style Selector="Border.player-ref">
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1,0,0,0" />
+    <Setter Property="Padding" Value="14,0,0,0" />
+  </Style>
+  <Style Selector="Border.player-ref.stacked">
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="0,8,0,0" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+  <Style Selector="TextBlock.player-ref-head">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="LetterSpacing" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="Border.row.compact">
+    <Setter Property="Padding" Value="4,2" />
+  </Style>
+  <Style Selector="Button.tool.open.compact">
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="3" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="CornerRadius" Value="4" />
+  </Style>
   <!-- The progress of a flow: a segment a step, filled up to the one shown. -->
   <Style Selector="Border.seg">
     <Setter Property="Background" Value="{DynamicResource LineBrush}" />

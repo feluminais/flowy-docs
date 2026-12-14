@@ -115,10 +115,6 @@ internal sealed class PlayerCard : Border
     internal const double DefaultHeight = 230;
     /// <summary>Minimum height of the scrollable flow explanation area so it stays usable when resized down.</summary>
     internal const double MinBodyHeight = 56;
-    /// <summary>Height of the collapsed Flow source header row.</summary>
-    internal const double CollapsedSourceHeight = 30;
-    /// <summary>Minimum height of Flow source when expanded (header plus scrollable file list).</summary>
-    internal const double ExpandedSourceMinHeight = 104;
 
     private readonly bool _inPane;
     private PlayerView? _shown;
@@ -127,8 +123,7 @@ internal sealed class PlayerCard : Border
     private string? _compareOff;
     private string? _flowKey;
     private double? _userHeight;
-    private bool _flowSourceOpen;
-    private bool _hasFlowSource;
+    private bool _flowSourceOpen = true;
     private Border? _bodyHost;
     private bool _resizing;
     private double _resizeStartY;
@@ -214,18 +209,17 @@ internal sealed class PlayerCard : Border
         return rows.Count <= 1 ? "Only if" : on >= 0 ? $"Path {on + 1} of {rows.Count}" : $"{rows.Count} paths";
     }
 
-    /// <summary>Minimum height the player can be resized to, guaranteeing header, controls, scrollable explanation, and Flow source (collapsed or expanded).</summary>
-    internal double MinPlayerHeight(bool hasSource, bool sourceOpen)
+    /// <summary>Minimum height the player can be resized to, guaranteeing header, controls, and scrollable body.</summary>
+    internal double MinPlayerHeight()
     {
         var narrow = Bounds.Width > 0 && Bounds.Width < Narrow;
         var chrome = narrow ? 124.0 : 96.0;
-        var source = hasSource ? (sourceOpen ? ExpandedSourceMinHeight : CollapsedSourceHeight) : 0.0;
-        return chrome + MinBodyHeight + source;
+        return chrome + MinBodyHeight;
     }
 
     private double MaxPlayerHeight()
     {
-        var min = MinPlayerHeight(_hasFlowSource, _flowSourceOpen);
+        var min = MinPlayerHeight();
         if (!double.IsNaN(MaxHeight) && !double.IsInfinity(MaxHeight)) return Math.Max(min, MaxHeight);
         if (Parent is Control parent && parent.Bounds.Height > 0) return Math.Max(min, parent.Bounds.Height * 0.75);
         return Math.Max(min, 520);
@@ -234,7 +228,7 @@ internal sealed class PlayerCard : Border
     /// <summary>Sets a user-chosen height for the current flow, clamped to the valid range.</summary>
     internal void ResizeTo(double height)
     {
-        var min = MinPlayerHeight(_hasFlowSource, _flowSourceOpen);
+        var min = MinPlayerHeight();
         var max = MaxPlayerHeight();
         _userHeight = Math.Clamp(height, min, max);
         ApplyBodyHeight();
@@ -249,7 +243,7 @@ internal sealed class PlayerCard : Border
             _bodyHost.MinHeight = 0;
             return;
         }
-        var min = MinPlayerHeight(_hasFlowSource, _flowSourceOpen);
+        var min = MinPlayerHeight();
         var max = MaxPlayerHeight();
         if (_userHeight is { } custom)
         {
@@ -489,9 +483,9 @@ internal sealed class PlayerCard : Border
         ToolTip.SetShowOnDisabled(control, true);
     }
 
-    private Control Block(PlayerStep step, bool lane)
+    private Control StoryBlock(PlayerStep step, bool lane)
     {
-        var block = new StackPanel { Spacing = lane ? 4 : 8 }; // a card for one step spaces its lines as it always did
+        var block = new StackPanel { Spacing = lane ? 4 : 6 };
         if (step.Lane != "")
         {
             var name = new TextBlock { Text = step.Lane };
@@ -509,22 +503,6 @@ internal sealed class PlayerCard : Border
             words.Classes.Add(step.IsChannel ? "channelline" : "outcome");
             block.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { dot, words } });
         }
-        // What the step sends and what comes back, folded away.
-        if (step.Sends is { } sends) block.Children.Add(PayloadView.Row(sends, false, false, key => AppTheme.Brush(this, key)));
-        if (step.Reply is { } reply) block.Children.Add(PayloadView.Row(reply, true, false, key => AppTheme.Brush(this, key)));
-        if (!string.IsNullOrEmpty(step.Description))
-        {
-            var more = new MarkdownView(step.Description) { IsVisible = false, Margin = new Thickness(0, 4, 0, 0) };
-            var header = new Button { Content = "▸ More" };
-            header.Classes.Add("disclosure");
-            header.Click += (_, _) =>
-            {
-                more.IsVisible = !more.IsVisible;
-                header.Content = more.IsVisible ? "▾ More" : "▸ More";
-            };
-            block.Children.Add(new StackPanel { Children = { header, more } });
-        }
-        if (SourceList.Of(step.Code, "Step source", bare: true) is { } source) block.Children.Add(source);
         if (step.Link is { } link)
         {
             var open = Tool(Icons.Route, $"Open flow: {link.Name}", () => OpenFlow?.Invoke(link.Id), link.Playable && !_inPane);
@@ -536,6 +514,44 @@ internal sealed class PlayerCard : Border
         var framed = new Border { Child = block, Padding = new Thickness(10, 0, 0, 0), BorderThickness = new Thickness(3, 0, 0, 0) };
         framed.Classes.Add("laneblock");
         return framed;
+    }
+
+    private Control? DetailsBlock(IReadOnlyList<PlayerStep> steps)
+    {
+        var items = new StackPanel { Spacing = 4 };
+        var multi = steps.Count > 1;
+        foreach (var step in steps)
+        {
+            var stepItems = new StackPanel { Spacing = 4 };
+            // What the step sends and what comes back, folded away.
+            if (step.Sends is { } sends) stepItems.Children.Add(PayloadView.Row(sends, false, false, key => AppTheme.Brush(this, key)));
+            if (step.Reply is { } reply) stepItems.Children.Add(PayloadView.Row(reply, true, false, key => AppTheme.Brush(this, key)));
+            if (!string.IsNullOrEmpty(step.Description))
+            {
+                var more = new MarkdownView(step.Description) { IsVisible = false, Margin = new Thickness(0, 4, 0, 0) };
+                var header = new Button { Content = "▸ More" };
+                header.Classes.Add("disclosure");
+                header.Click += (_, _) =>
+                {
+                    more.IsVisible = !more.IsVisible;
+                    header.Content = more.IsVisible ? "▾ More" : "▸ More";
+                };
+                stepItems.Children.Add(new StackPanel { Children = { header, more } });
+            }
+            if (SourceList.Of(step.Code, "Step source", bare: true, compact: true) is { } source) stepItems.Children.Add(source);
+            if (stepItems.Children.Count == 0) continue;
+            if (multi && step.Lane != "")
+            {
+                var name = new TextBlock { Text = step.Lane };
+                name.Classes.Add("lane");
+                items.Children.Add(name);
+            }
+            items.Children.Add(stepItems);
+        }
+        if (items.Children.Count == 0) return null;
+        var head = new TextBlock { Text = "DETAILS" };
+        head.Classes.Add("player-ref-head");
+        return new StackPanel { Spacing = 4, Children = { head, items } };
     }
 
     /// <summary>
@@ -579,14 +595,13 @@ internal sealed class PlayerCard : Border
         {
             _flowKey = key;
             _userHeight = null;
-            _flowSourceOpen = false;
+            _flowSourceOpen = true;
             _branchGroup = null;
         }
         _shown = v;
         if (every is not null) _every = every;
-        var (top, column, flowSource) = Parts(v);
-        _hasFlowSource = flowSource is not null;
-        Buttons(v, top, column, flowSource, keyboard);
+        var (top, legend, story, reference) = Parts(v);
+        Buttons(v, top, legend, story, reference, keyboard);
     }
 
     /// <summary>A card that gets wider or narrower (the window did) updates its narrow layout and clamped height.</summary>
@@ -617,12 +632,12 @@ internal sealed class PlayerCard : Border
         return widest;
     }
 
-    /// <summary>What the strip shows of one stop above its controls: the trail back and the chips (<c>Top</c>), then the legend, the group's words, the keys and each step, and the collapsible Flow source.</summary>
-    private (StackPanel Top, StackPanel Column, Control? FlowSource) Parts(PlayerView v)
+    /// <summary>What the strip shows of one stop above its controls: the trail back and the chips (<c>Top</c>), optional legend, the story column (group words, keys, steps), and the reference column (step details and Flow source).</summary>
+    private (StackPanel Top, Control? Legend, StackPanel Story, StackPanel? Reference) Parts(PlayerView v)
     {
         var grouped = v.Progress.Brackets.Count > 0; // the legend explains groups, so a flow with none has no button
         var top = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 0, 8) };
-        var column = new StackPanel { Spacing = 8, Margin = new Thickness(0, 4, 0, 0) }; // the state key's marks reach a little above their line, and the part scrolls, so it would cut them
+        var story = new StackPanel { Spacing = 8, Margin = new Thickness(0, 4, 0, 0) }; // the state key's marks reach a little above their line, and the part scrolls, so it would cut them
         if (v.Trail is { } trail)
         {
             var back = Tool(Icons.ArrowLeft, $"Back to “{trail.Name}”, step {trail.Step}", () => BackToFlow?.Invoke());
@@ -678,18 +693,26 @@ internal sealed class PlayerCard : Border
         }
         head.Children.Add(Chrome.Chips([.. chips]));
         top.Children.Add(head);
-        if (grouped && s_legend) column.Children.Add(LegendBlock());
-        if (v.Caption.Text != "") column.Children.Add(new SelectableTextBlock { Text = v.Caption.Text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Classes = { "muted" } });
+        var legend = grouped && s_legend ? LegendBlock() : null;
+        if (v.Caption.Text != "") story.Children.Add(new SelectableTextBlock { Text = v.Caption.Text, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Classes = { "muted" } });
         // The key: one mark for each state that is on the canvas now, drawn as it looks there.
-        if (v.States is { Count: > 0 } && StateKey.Of(v.States) is { } key) column.Children.Add(key);
-        if (v.ChannelKinds is { Count: > 0 } kinds) column.Children.Add(ChannelKey.Of(kinds));
-        foreach (var step in v.Steps) column.Children.Add(Block(step, v.Steps.Count > 1));
+        if (v.States is { Count: > 0 } && StateKey.Of(v.States) is { } key) story.Children.Add(key);
+        if (v.ChannelKinds is { Count: > 0 } kinds) story.Children.Add(ChannelKey.Of(kinds));
+        foreach (var step in v.Steps) story.Children.Add(StoryBlock(step, v.Steps.Count > 1));
+        var details = DetailsBlock(v.Steps);
         var flowSource = SourceList.Collapsible(v.Code, "Flow source", _flowSourceOpen, open =>
         {
             _flowSourceOpen = open;
             if (_shown is { } again) Show(again);
-        });
-        return (top, column, flowSource);
+        }, compact: true);
+        StackPanel? reference = null;
+        if (details is not null || flowSource is not null)
+        {
+            reference = new StackPanel { Spacing = 10, Margin = new Thickness(0, 4, 0, 0) };
+            if (details is not null) reference.Children.Add(details);
+            if (flowSource is not null) reference.Children.Add(flowSource);
+        }
+        return (top, legend, story, reference);
     }
 
     /// <summary>The bar, which takes a click or a drag: during play a press starts the step from its beginning; while paused it seeks precisely.</summary>
@@ -776,7 +799,7 @@ internal sealed class PlayerCard : Border
     }
 
     /// <summary>The line of controls under the step (Back, Play, Next, the bar, Autoplay, the speed, Stop), and the strip put together.</summary>
-    private void Buttons(PlayerView v, StackPanel top, StackPanel column, Control? flowSource, (string? Name, bool Tabbed)? keyboard)
+    private void Buttons(PlayerView v, StackPanel top, Control? legend, StackPanel story, StackPanel? reference, (string? Name, bool Tabbed)? keyboard)
     {
         var narrow = Bounds.Width > 0 && Bounds.Width < Narrow;
         var stop = Tool(Icons.Close, narrow ? null : "Stop", () => Stop?.Invoke(), !_inPane, name: "Stop");
@@ -855,15 +878,42 @@ internal sealed class PlayerCard : Border
         }
         else
         {
-            if (flowSource is not null)
+            Control bodyContent;
+            if (reference is not null)
             {
-                flowSource.Margin = new Thickness(0, 4, 0, 0);
-                DockPanel.SetDock(flowSource, Dock.Bottom);
-                dock.Children.Add(flowSource);
+                var refBox = new Border { Child = reference };
+                refBox.Classes.Add("player-ref");
+                if (narrow)
+                {
+                    refBox.Classes.Add("stacked");
+                    bodyContent = new StackPanel { Spacing = 0, Children = { story, refBox } };
+                }
+                else
+                {
+                    var cols = new Grid
+                    {
+                        ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star)],
+                        ColumnSpacing = 16,
+                    };
+                    cols.Classes.Add("player-columns");
+                    Grid.SetColumn(story, 0);
+                    Grid.SetColumn(refBox, 1);
+                    cols.Children.Add(story);
+                    cols.Children.Add(refBox);
+                    bodyContent = cols;
+                }
+            }
+            else
+            {
+                bodyContent = story;
+            }
+            if (legend is not null)
+            {
+                bodyContent = new StackPanel { Spacing = 8, Children = { legend, bodyContent } };
             }
             var middle = new ScrollViewer
             {
-                Content = column,
+                Content = bodyContent,
                 MinHeight = MinBodyHeight,
                 HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             };
@@ -947,8 +997,7 @@ internal sealed class PlayerCard : Border
         _every = null;
         _flowKey = null;
         _userHeight = null;
-        _flowSourceOpen = false;
-        _hasFlowSource = false;
+        _flowSourceOpen = true;
         _branchGroup = null;
         _bodyHost = null;
         _filling?.Dispose();

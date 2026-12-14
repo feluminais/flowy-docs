@@ -50,25 +50,34 @@ export function SourceProvider({ codeBase, codeRoot, children }: { codeBase?: st
 const RemoteIcon = ({ remote }: { remote: Remote }) => (remote.name === 'GitLab' ? <GitLab size={14} /> : <GitHub size={14} />)
 
 /** The buttons that open one path here: Open in VS Code, the picked editor on a page the local server serves, and GitHub or GitLab. None when there is nowhere to open it. */
-export function OpenButtons({ at }: { at: CodeRef }) {
+export function OpenButtons({ at, compact }: { at: CodeRef; compact?: boolean }) {
   const { opener, remote } = useContext(SourceContext)
   const folder = at.path.endsWith('/')
   const page = remote?.page(at.path, at.line)
   const line = at.line === undefined ? {} : { line: at.line }
   return (
-    <span className="source-open">
+    <span className={compact ? 'source-open compact' : 'source-open'}>
       {opener?.kind === 'host' && (
-        <button type="button" title={folder ? undefined : SOURCE_WORDS.side} onClick={() => openInEditor(at.path, line)}><FileCode size={14} />{SOURCE_WORDS.open}</button>
+        <button type="button" aria-label={SOURCE_WORDS.open} title={folder ? SOURCE_WORDS.open : `${SOURCE_WORDS.open} (${SOURCE_WORDS.side})`} onClick={() => openInEditor(at.path, line)}><FileCode size={14} />{!compact && SOURCE_WORDS.open}</button>
       )}
       {opener?.kind === 'address' && !folder && (
-        <a className="button" href={editorUrl(opener.editor, opener.root, at.path, at.line)}><FileCode size={14} />{opener.editor.name}</a>
+        <a className="button" aria-label={`Open in ${opener.editor.name}`} title={`Open in ${opener.editor.name}`} href={editorUrl(opener.editor, opener.root, at.path, at.line)}><FileCode size={14} />{!compact && opener.editor.name}</a>
       )}
       {remote && page && (vscode
         // A webview hands any anchor's address to the browser itself, so in VS Code the page asks the extension to open it instead.
-        ? <button type="button" onClick={() => openInBrowser(page)}><RemoteIcon remote={remote} />{remote.name}</button>
-        : <a className="button" href={page} target="_blank" rel="noreferrer"><RemoteIcon remote={remote} />{remote.name}</a>)}
+        ? <button type="button" aria-label={remote.name} title={remote.name} onClick={() => openInBrowser(page)}><RemoteIcon remote={remote} />{!compact && remote.name}</button>
+        : <a className="button" aria-label={remote.name} title={remote.name} href={page} target="_blank" rel="noreferrer"><RemoteIcon remote={remote} />{!compact && remote.name}</a>)}
     </span>
   )
+}
+
+/** The file or folder's own name for compact rows that show the full path on hover. */
+function shortName(path: string): string {
+  const folder = path.endsWith('/')
+  const trimmed = folder ? path.slice(0, -1) : path
+  const slash = trimmed.lastIndexOf('/')
+  const name = slash >= 0 ? trimmed.slice(slash + 1) : trimmed
+  return folder ? `${name}/` : name
 }
 
 /**
@@ -81,12 +90,15 @@ export function useRowContext(at: CodeRef): string | undefined {
   return JSON.stringify({ webviewSection: 'codePath', folder: opener.folder, path: at.path, ...(at.line === undefined ? {} : { line: at.line }) })
 }
 
-function Row({ at }: { at: CodeRef }) {
+function Row({ at, compact }: { at: CodeRef; compact?: boolean }) {
+  const full = at.line !== undefined ? `${at.path}:${at.line}` : at.path
   return (
     <li data-vscode-context={useRowContext(at)}>
-      {at.path.endsWith('/') ? <Folder size={16} /> : <File size={16} />}
-      <code className="source-path">{at.path}{at.line !== undefined && <span className="muted">:{at.line}</span>}</code>
-      <OpenButtons at={at} />
+      {at.path.endsWith('/') ? <Folder size={compact ? 14 : 16} /> : <File size={compact ? 14 : 16} />}
+      <code className="source-path" title={compact ? full : undefined}>
+        {compact ? shortName(at.path) : at.path}{at.line !== undefined && <span className="muted">:{at.line}</span>}
+      </code>
+      <OpenButtons at={at} compact={compact} />
     </li>
   )
 }
@@ -112,11 +124,11 @@ export function SourceList({ code, title = SOURCE_WORDS.title, bare, inCard, col
   if (collapsible) {
     const list = (
       <ul className="code-list">
-        {refs.map((r, i) => <Row key={i} at={r} />)}
+        {refs.map((r, i) => <Row key={i} at={r} compact={inCard} />)}
       </ul>
     )
     return (
-      <section className="source-list collapsible" aria-label={title}>
+      <section className={inCard ? 'source-list collapsible compact' : 'source-list collapsible'} aria-label={title}>
         <button type="button" className="source-toggle" aria-expanded={isOpen} onClick={toggle}>
           {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           <Folder size={14} />
@@ -124,7 +136,7 @@ export function SourceList({ code, title = SOURCE_WORDS.title, bare, inCard, col
           <span className="count">{refs.length}</span>
           <span className="source-toggle-rule" aria-hidden="true" />
         </button>
-        {isOpen && (inCard ? <div className="source-scroll">{list}</div> : list)}
+        {isOpen && list}
         {isOpen && !bare && !inCard && opener?.kind === 'address' && pick && refs.some(r => !r.path.endsWith('/')) && (
           <div className="source-editor">
             <span className="muted" aria-hidden="true">{SOURCE_WORDS.editor}</span>
@@ -134,11 +146,12 @@ export function SourceList({ code, title = SOURCE_WORDS.title, bare, inCard, col
       </section>
     )
   }
+  const sectionClass = [bare ? 'source-list bare' : 'source-list', inCard ? 'compact' : ''].filter(Boolean).join(' ')
   return (
-    <section className={bare ? 'source-list bare' : 'source-list'} aria-label={title}>
+    <section className={sectionClass} aria-label={title}>
       {!bare && <Section icon={Folder} title={title} count={refs.length} />}
       <ul className="code-list">
-        {refs.map((r, i) => <Row key={i} at={r} />)}
+        {refs.map((r, i) => <Row key={i} at={r} compact={inCard} />)}
       </ul>
       {!bare && !inCard && opener?.kind === 'address' && pick && refs.some(r => !r.path.endsWith('/')) && (
         <div className="source-editor">

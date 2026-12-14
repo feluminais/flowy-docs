@@ -429,7 +429,7 @@ public class PlayerSizeTests
     }
 
     [AvaloniaFact]
-    public void Flow_source_starts_collapsed_and_expands_increasing_minimum_height()
+    public void Flow_source_starts_expanded_in_the_right_column_with_short_file_names()
     {
         using var temp = new TempFolder();
         var dir = Path.Combine(temp.Path, "flowy");
@@ -439,11 +439,14 @@ public class PlayerSizeTests
             name: With code
             view: shop
             code:
-              - src/a.ts
-              - src/b.ts
-              - src/c.ts
+              - src/downloads/Downloader.kt:42
+              - src/downloads/DownloadsRepository.kt
+              - src/player/ProgressOutbox.kt
             steps:
-              - { from: app, text: Opens }
+              - from: app
+                to: api
+                text: Writes files atomically
+                description: More detail on the atomic rename.
               - { from: api, to: app, text: Answers }
             """);
         var reader = new ReaderView();
@@ -455,31 +458,28 @@ public class PlayerSizeTests
         Settle(window);
 
         var toggle = Named(reader.Card, "Flow source")!;
-        Assert.Equal("Collapsed", AutomationProperties.GetItemStatus(toggle));
-        Assert.DoesNotContain("src/a.ts", Words(reader.Card));
+        Assert.Equal("Expanded", AutomationProperties.GetItemStatus(toggle));
+        Assert.Contains("Downloader.kt:42", Words(reader.Card));
+        Assert.DoesNotContain("src/downloads/Downloader.kt:42", Words(reader.Card));
+        var fileText = reader.Card.GetVisualDescendants().OfType<SelectableTextBlock>().First(t => t.Text == "Downloader.kt:42");
+        Assert.Equal("src/downloads/Downloader.kt:42", ToolTip.GetTip(fileText));
 
-        var collapsedMin = reader.Card.MinPlayerHeight(true, false);
-        var expandedMin = reader.Card.MinPlayerHeight(true, true);
-        Assert.True(expandedMin > collapsedMin + 50);
-
-        reader.Card.ResizeTo(collapsedMin);
-        Settle(window);
-        var smallHeight = reader.Card.Bounds.Height;
+        var refCol = reader.Card.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("player-ref"));
+        var refX = refCol.TranslatePoint(new Point(0, 0), reader.Card)!.Value.X;
+        Assert.True(refX > reader.Card.Bounds.Width * 0.4, $"expected reference column in the right half, got x={refX} of {reader.Card.Bounds.Width}");
 
         Click(reader.Card, "Flow source");
         Settle(window);
-        Assert.Equal("Expanded", AutomationProperties.GetItemStatus(Named(reader.Card, "Flow source")!));
-        Assert.Contains("src/a.ts", Words(reader.Card));
-        Assert.True(reader.Card.Bounds.Height >= expandedMin - 1, $"expanded height {reader.Card.Bounds.Height} should be at least {expandedMin}");
-        Assert.True(reader.Card.Bounds.Height > smallHeight + 40);
+        Assert.Equal("Collapsed", AutomationProperties.GetItemStatus(Named(reader.Card, "Flow source")!));
+        Assert.DoesNotContain("Downloader.kt:42", Words(reader.Card));
     }
 
     /// <summary>
-    /// A press on the Flow source chevron opens it. Fluent's pressed button shrank to 98% about its centre, which on a heading as wide as the card
+    /// A press on the Flow source chevron toggles it. Fluent's pressed button shrank to 98% about its centre, which on a wide heading
     /// pulled its first 20 px out from under the pointer, so the release missed the button and the click was lost. No button shrinks when pressed.
     /// </summary>
     [AvaloniaFact]
-    public void Flow_source_opens_from_a_click_on_its_chevron_and_a_pressed_button_keeps_its_size()
+    public void Flow_source_toggles_from_a_click_on_its_chevron_and_a_pressed_button_keeps_its_size()
     {
         using var temp = new TempFolder();
         var dir = Path.Combine(temp.Path, "flowy");
@@ -501,6 +501,7 @@ public class PlayerSizeTests
         Settle(window);
 
         var toggle = Named(reader.Card, "Flow source")!;
+        Assert.Equal("Expanded", AutomationProperties.GetItemStatus(toggle));
         var at = toggle.TranslatePoint(new Point(6, toggle.Bounds.Height / 2), window)!.Value;
         window.MouseDown(at, MouseButton.Left);
         for (var i = 0; i < 30; i++)
@@ -513,7 +514,7 @@ public class PlayerSizeTests
         Assert.True(scale == 1, $"the pressed heading is scaled to {scale}");
         window.MouseUp(at, MouseButton.Left);
         Settle(window);
-        Assert.Equal("Expanded", AutomationProperties.GetItemStatus(Named(reader.Card, "Flow source")!));
+        Assert.Equal("Collapsed", AutomationProperties.GetItemStatus(Named(reader.Card, "Flow source")!));
     }
 
     [AvaloniaFact]

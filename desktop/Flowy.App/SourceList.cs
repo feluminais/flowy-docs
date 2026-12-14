@@ -75,13 +75,15 @@ internal sealed class SourceList : StackPanel
         new(Words.Field, FieldText(code), true, v => save([.. v.Split('\n').Select(l => l.Trim()).Where(l => l != "")]), Words.Example);
 
     private readonly List<CodeRef> _paths;
+    private readonly bool _compact;
     private readonly StackPanel _rows = new() { Spacing = 0 };
     private SourceOpener? _opener;
 
-    private SourceList(List<CodeRef> paths, string title, bool bare, bool collapsible, bool expanded, Action<bool>? onToggle)
+    private SourceList(List<CodeRef> paths, string title, bool bare, bool collapsible, bool expanded, Action<bool>? onToggle, bool compact)
     {
         _paths = paths;
-        Spacing = collapsible ? 4 : 6;
+        _compact = compact;
+        Spacing = collapsible ? 4 : compact ? 2 : 6;
         if (collapsible)
         {
             var chevron = Icons.Make(expanded ? Icons.ChevronDown : Icons.ChevronRight, "sectionicon", 13);
@@ -107,14 +109,21 @@ internal sealed class SourceList : StackPanel
             Children.Add(toggle);
             if (expanded)
             {
-                var scroll = new ScrollViewer
+                if (compact)
                 {
-                    Content = _rows,
-                    MinHeight = 72,
-                    MaxHeight = 140,
-                    HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-                };
-                Children.Add(scroll);
+                    Children.Add(_rows);
+                }
+                else
+                {
+                    var scroll = new ScrollViewer
+                    {
+                        Content = _rows,
+                        MinHeight = 72,
+                        MaxHeight = 140,
+                        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                    };
+                    Children.Add(scroll);
+                }
             }
         }
         else
@@ -127,11 +136,12 @@ internal sealed class SourceList : StackPanel
     }
 
     /// <summary>The list for a <c>code</c> list as the file held it, or null when it holds no path. <paramref name="bare"/> leaves the heading out (under a step, which already says what it is).</summary>
-    public static Control? Of(object? code, string title = Words.Title, bool bare = false) => CodeRefs.Of(code) is { Count: > 0 } paths ? new SourceList(paths, title, bare, false, true, null) : null;
+    public static Control? Of(object? code, string title = Words.Title, bool bare = false, bool compact = false) =>
+        CodeRefs.Of(code) is { Count: > 0 } paths ? new SourceList(paths, title, bare, false, true, null, compact) : null;
 
-    /// <summary>A collapsible source list (for Flow source in the player): collapsed by default, with a scrollable file list when expanded.</summary>
-    public static Control? Collapsible(object? code, string title, bool expanded, Action<bool> onToggle) =>
-        CodeRefs.Of(code) is { Count: > 0 } paths ? new SourceList(paths, title, false, true, expanded, onToggle) : null;
+    /// <summary>A collapsible source list (for Flow source in the player): with compact rows in the player's right column or a scrollable list when standalone.</summary>
+    public static Control? Collapsible(object? code, string title, bool expanded, Action<bool> onToggle, bool compact = false) =>
+        CodeRefs.Of(code) is { Count: > 0 } paths ? new SourceList(paths, title, false, true, expanded, onToggle, compact) : null;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -151,50 +161,74 @@ internal sealed class SourceList : StackPanel
     private void Build()
     {
         _rows.Children.Clear();
-        foreach (var at in _paths) _rows.Children.Add(Row(at, _opener));
+        foreach (var at in _paths) _rows.Children.Add(Row(at, _opener, _compact));
     }
 
-    /// <summary>One path: an icon, the path as text to read and select, then its buttons.</summary>
-    internal static Control Row(CodeRef at, SourceOpener? opener)
+    /// <summary>The file or folder's own name (with line number if any), for compact rows that show the full path on hover.</summary>
+    internal static string ShortName(CodeRef at)
     {
-        var icon = Icons.Make(at.Path.EndsWith('/') ? Icons.Folder : Icons.File, "rowicon", 16);
+        var folder = at.Path.EndsWith('/');
+        var trimmed = folder ? at.Path[..^1] : at.Path;
+        var slash = trimmed.LastIndexOf('/');
+        var name = slash >= 0 ? trimmed[(slash + 1)..] : trimmed;
+        var label = folder ? name + "/" : name;
+        return at.Line is { } n ? $"{label}:{n}" : label;
+    }
+
+    /// <summary>One path: an icon, the path as text to read and select, then its buttons. In compact mode, shows the file name with full path on hover and icon-only buttons.</summary>
+    internal static Control Row(CodeRef at, SourceOpener? opener, bool compact = false)
+    {
+        var icon = Icons.Make(at.Path.EndsWith('/') ? Icons.Folder : Icons.File, "rowicon", compact ? 14 : 16);
         icon.VerticalAlignment = VerticalAlignment.Center;
-        var text = new SelectableTextBlock { Text = at.ToString(), FontFamily = Fonts.Mono, FontSize = 13, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        var buttons = Buttons(at, opener);
-        var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], ColumnSpacing = 10, Children = { icon, text, buttons } };
+        var full = at.ToString();
+        var text = new SelectableTextBlock
+        {
+            Text = compact ? ShortName(at) : full,
+            FontFamily = Fonts.Mono,
+            FontSize = compact ? 12 : 13,
+            TextWrapping = compact ? TextWrapping.NoWrap : TextWrapping.Wrap,
+            TextTrimming = compact ? TextTrimming.CharacterEllipsis : TextTrimming.None,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (compact) ToolTip.SetTip(text, full);
+        var buttons = Buttons(at, opener, compact);
+        var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)], ColumnSpacing = compact ? 6 : 10, Children = { icon, text, buttons } };
         Grid.SetColumn(text, 1);
         Grid.SetColumn(buttons, 2);
         var row = new Border { Child = grid };
         row.Classes.Add("row");
+        if (compact) row.Classes.Add("compact");
         return row;
     }
 
     /// <summary>The buttons that open one path: the editor (or Show in folder), then GitHub or GitLab. None until the reader's opener is known.</summary>
-    internal static StackPanel Buttons(CodeRef at, SourceOpener? opener)
+    internal static StackPanel Buttons(CodeRef at, SourceOpener? opener, bool compact = false)
     {
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = compact ? 2 : 4, VerticalAlignment = VerticalAlignment.Center };
         if (opener is null) return buttons;
         if (opener.EditAction(at) is { } edit)
         {
             var name = edit.Kind == LinkKind.Editor ? opener.Editor!.Name : Words.ShowInFolder;
-            buttons.Children.Add(Button(edit.Kind == LinkKind.Editor ? Icons.FileCode : Icons.Folder, name, edit.Kind == LinkKind.Editor ? $"Open in {name}" : null, () => opener.Run(edit)));
+            var tip = edit.Kind == LinkKind.Editor ? $"Open in {name}" : Words.ShowInFolder;
+            buttons.Children.Add(Button(edit.Kind == LinkKind.Editor ? Icons.FileCode : Icons.Folder, name, tip, () => opener.Run(edit), compact));
         }
-        if (RemoteButton(at, opener) is { } remote) buttons.Children.Add(remote);
+        if (RemoteButton(at, opener, compact) is { } remote) buttons.Children.Add(remote);
         return buttons;
     }
 
     /// <summary>The GitHub or GitLab button for a path, or null when the repo is on neither.</summary>
-    internal static Button? RemoteButton(CodeRef at, SourceOpener? opener) =>
+    internal static Button? RemoteButton(CodeRef at, SourceOpener? opener, bool compact = false) =>
         opener?.PageOf(at) is { } page && opener.RemoteName is { } host
-            ? Button(host == "GitLab" ? Icons.GitLab : Icons.GitHub, host, null, () => opener.Run(new LinkAction(LinkKind.Web, page)))
+            ? Button(host == "GitLab" ? Icons.GitLab : Icons.GitHub, host, host, () => opener.Run(new LinkAction(LinkKind.Web, page)), compact)
             : null;
 
-    private static Button Button(string icon, string text, string? tip, Func<Task> click)
+    private static Button Button(string icon, string text, string? tip, Func<Task> click, bool compact = false)
     {
         var button = new Button();
         button.Classes.Add("tool");
         button.Classes.Add("open");
-        Chrome.Fill(button, icon, text);
+        if (compact) button.Classes.Add("compact");
+        Chrome.Fill(button, icon, compact ? null : text, text);
         if (tip is not null) ToolTip.SetTip(button, tip);
         button.Click += async (_, _) => await click();
         return button;
