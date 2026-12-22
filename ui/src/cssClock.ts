@@ -8,6 +8,12 @@ const VIEW_CHANGES = new Set(['leave-in', 'arrive-in', 'leave-out', 'arrive-out'
 const flowAnimations = (root: HTMLElement): CSSAnimation[] =>
   root.getAnimations({ subtree: true }).filter((a): a is CSSAnimation => a instanceof CSSAnimation && !VIEW_CHANGES.has(a.animationName))
 
+/** Runs a paused animation on from where it stands. One paused in its last moment is over: play() would start it from the beginning. */
+function carryOn(a: Animation): void {
+  if (Number(a.currentTime) >= Number(a.effect?.getComputedTiming().endTime)) a.finish()
+  else a.play()
+}
+
 const finite = (a: Animation) => Number.isFinite(a.effect?.getTiming().iterations ?? 1)
 
 /**
@@ -29,7 +35,7 @@ export function useCssClock(root: RefObject<HTMLElement | null>, clock: PlayerCl
       if (seek && ours.current.has(a) && finite(a)) a.currentTime = at
       if (clock.paused) {
         if (a.playState === 'running') a.pause()
-      } else if (a.playState === 'paused') a.play() // a finished one stays finished: play() would start it over
+      } else if (a.playState === 'paused') carryOn(a) // a finished one is left finished
     }
   }
   // A new stop: what is running now and wasn't before, it began.

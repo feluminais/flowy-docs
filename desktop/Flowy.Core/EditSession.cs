@@ -13,6 +13,15 @@ public sealed class EditSession(string dir)
     /// <summary>One file one edit wrote: what to put back, what it holds now, and the version it has now (null: the file is gone).</summary>
     private sealed record Written(string Rel, string? Before, string? After, string? Version);
 
+    /// <summary>How many edits can be taken back; the oldest goes when there is one more. The browser keeps as many.</summary>
+    internal const int MaxUndo = 100;
+
+    private static void Push(List<List<Written>> stack, List<Written> entry)
+    {
+        stack.Add(entry);
+        if (stack.Count > MaxUndo) stack.RemoveAt(0);
+    }
+
     private readonly object _gate = new();
     private readonly List<List<Written>> _undo = [];
     private readonly List<List<Written>> _redo = [];
@@ -55,6 +64,7 @@ public sealed class EditSession(string dir)
     {
         try
         {
+            FileText.RefuseTooBig(rel, text);
             if (rel == FolderLayout.ModelFile) ModelFiles.ParseModel(text);
             else if (rel == FolderLayout.LayoutFile) ModelFiles.ParseLayout(text);
             else if (FolderLayout.FlowIdOf(rel) is { } flow) ModelFiles.ParseFlow(flow, text, FolderLayout.FlowFolderOf(rel));
@@ -197,7 +207,7 @@ public sealed class EditSession(string dir)
                 }
                 if (written.Count > 0)
                 {
-                    _undo.Add(written);
+                    Push(_undo, written);
                     _redo.Clear();
                     saved = true;
                 }
@@ -264,7 +274,7 @@ public sealed class EditSession(string dir)
                 if (halfDone is null)
                 {
                     from.RemoveAt(from.Count - 1);
-                    to.Add(back);
+                    Push(to, back);
                     saved = true;
                 }
                 result = halfDone ?? EditResult.Ok;

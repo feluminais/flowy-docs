@@ -62,7 +62,7 @@ export function ModelPicker({ list, onList }: { list: ModelList; onList: (list: 
       e.stopPropagation()
       if (typed.current !== '') return setQuery('')
       setOpen(false)
-      button.current?.focus()
+      button.current?.focus({ preventScroll: true })
     }
     window.addEventListener('pointerdown', onDown, true)
     window.addEventListener('keydown', onKey, true)

@@ -42,7 +42,7 @@ export function ComparePicker({ model, runs = NO_RUNS, kind = 'flow', id: flowId
   const box = useRef<HTMLDivElement>(null)
   const q = query.trim().toLowerCase()
   // Closing by Esc or by picking hands the focus back to the Compare button; a press elsewhere has put it somewhere else on purpose.
-  const giveBack = () => document.querySelector<HTMLElement>(`[${toggle}]`)?.focus()
+  const giveBack = () => document.querySelector<HTMLElement>(`[${toggle}]`)?.focus({ preventScroll: true })
   useFocusBack(() => document.querySelector(`[${toggle}]`)) // and by any other way it closes, if the focus went down with it
   const typed = useRef('')
   typed.current = query

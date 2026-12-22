@@ -100,6 +100,7 @@ internal sealed class FolderSession : IDisposable
             _watcher.Changed += () => post(async () => await RefreshAsync());
             _watcher.Failed += e => post(() =>
             {
+                if (_disposed) return;
                 WatchFailed = true;
                 Failed?.Invoke($"Can't watch the folder any more ({e.Message}). Open it again to get live updates.");
             });

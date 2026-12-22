@@ -12,7 +12,7 @@ The keys are in [Shortcuts](../shortcuts.md).
 - Faded, dashed shape: it lives elsewhere, and something here connects to it, or it is a person a flow here names. People wait above, the rest where fewer lines cross.
 - Arrowhead at both ends: connections run both ways, and the line's panel lists each way under its own heading.
 - "!" on a shape: a problem. "N problems" in the top bar lists them.
-- Patterns (top bar): colours lines by their [connection kind](kinds.md) and opens the key at the canvas foot. Click a kind in the key to isolate its lines; click again to clear.
+- Patterns (top bar): colours lines by their [connection kind](kinds.md) and opens the key at the canvas foot. Click a kind in the key to isolate its lines, and again to clear.
 - Key at the canvas foot: the [connection kinds](kinds.md) drawn when Patterns is on, in a sketch, or on the active step of a playing flow.
 - Visualize communication (in a line's Details panel): opens a focused view of every connection between the two shapes with their colours, marks, labels and payloads.
 - Line label: shows on hover, or while its shape is selected.
@@ -39,9 +39,9 @@ The player is a strip across the foot of the canvas, between the panels. A flow 
 - Play: carries on. A step that has played out runs again, and the last step with Autoplay on starts from step 1.
 - Autoplay (on at first): a finished step goes on to the next, up to the last. It stays on through Back and Next and for every flow, and a comparison pane opens with it off.
 - Repeat (browser, on at first, the arrows with a 1): a moving step plays again 2.5 seconds after it ends. Greyed out on a still step and during Autoplay.
-- The bar goes to any moment of any step. The browser keeps Autoplay, Repeat and the speed for your next visit, and the desktop app keeps Autoplay.
-- The strip keeps the size of its tallest step, up to 180 px for the part between the chips and the controls. A taller step makes the strip taller for that step only, up to the canvas, where it scrolls.
-- Hide the step (the arrow at the end of the chips): only the chips and the controls stay. The browser keeps it for your next visit.
+- The bar goes to any moment of any step. Both readers keep Autoplay, the speed and Hide the step for your next visit, and the browser keeps Repeat.
+- The strip opens at a steady default height (230 px) with the step on the left and step details and a collapsible Flow source on the right. Drag its top edge to resize it across flows, or double-click the edge to reset it.
+- Hide the step (the arrow at the end of the chips): only the chips and the controls stay.
 - Under 560 px wide (a phone, a compared pane) the bar has a line of its own above the buttons, and Back, Next and Stop show only their icons.
 - A step on a part of a shape names it: "Scheduler in Core".
 - Recursion: a card per level, a flag on the deepest, and a counter that stays at the end (`↻ 3 deep`).

@@ -1,13 +1,15 @@
 import { randomBytes } from 'node:crypto'
 import type { Dirent } from 'node:fs'
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
   changedPaths, CLOSED_LABEL, collapseSteps, fallbackLabel, FIRST_LABEL, HISTORY_LIMIT, HISTORY_SLACK, isLabelled, outsideLabel, planRetention,
   sameFiles, stepId, stepInfos,
 } from '../core/history.ts'
 import type { Step, StepApp, StepFile, StepInfo, StepSource, StepView, YamlNow } from '../core/history.ts'
-import { hashBytes, isAllowedPath, pointsOutside, saveRaw, VersionConflict, WRITTEN_FOLDERS } from './files.ts'
+import { MAX_FILE_BYTES } from '../core/model.ts'
+import { hashBytes, isAllowedPath, saveRaw, VersionConflict, WRITTEN_FOLDERS } from './files.ts'
+import { pointsOutside, realPlace } from './places.ts'
 import { defaultStateDir, historyKey, openStore } from './history-store.ts'
 
 export type { StepFile, StepView, YamlNow }
@@ -15,8 +17,11 @@ export type { StepFile, StepView, YamlNow }
 /** How many folders deep under a written folder the history looks for files. */
 const MAX_WALK = 8
 
-/** The files a step covers, as they are on disk now: each path's version, and the bytes behind each version. */
-export type Snapshot = { files: Record<string, string>; bytes: Map<string, Uint8Array> }
+/**
+ * The files a step covers, as they are on disk now: each path's version, and the bytes behind each version. `tooBig` lists the files past the size limit: they are
+ * there, but were not read, so `files` lacks them unless the snapshot was asked for whole.
+ */
+export type Snapshot = { files: Record<string, string>; bytes: Map<string, Uint8Array>; tooBig: string[] }
 
 /** `saved: false`: the history could not be written. `id`: the step that holds the files as they are now (none when the folder is empty). */
 export type Ensured = { saved: boolean; id?: string }
@@ -77,15 +82,22 @@ export type RestoreResult =
 
 const CHANGED_OUTSIDE = 'This file changed outside Flowy. Reloaded.'
 
-/** The files of a model folder as they are on disk now, read without parsing them and without touching its history. */
-export async function readSnapshot(dir: string): Promise<Snapshot> {
+/** The files of a model folder as they are on disk now, read without parsing them and without touching its history. `whole` reads the files past the size limit too. */
+export async function readSnapshot(dir: string, whole = false): Promise<Snapshot> {
   const files: Record<string, string> = {}
   const bytes = new Map<string, Uint8Array>()
+  const tooBig: string[] = []
+  const realRoot = await realPlace(dir, '')
   const add = async (rel: string) => {
-    if (await pointsOutside(dir, rel)) return // a link out of the folder is not part of the model, so it is not kept in its history
+    if (await pointsOutside(dir, rel, realRoot)) return // a link out of the folder is not part of the model, so it is not kept in its history
     let data: Uint8Array
     try {
-      const file = await readFile(join(dir, rel))
+      const full = join(dir, rel)
+      if ((await stat(full)).size > MAX_FILE_BYTES) {
+        tooBig.push(rel)
+        if (!whole) return // not read into memory or copied into history each time something changes
+      }
+      const file = await readFile(full)
       data = new Uint8Array(file.buffer, file.byteOffset, file.length) // a plain Uint8Array, not a Buffer
     } catch (e) {
       if (ABSENT.has((e as NodeJS.ErrnoException).code ?? '')) return
@@ -113,7 +125,13 @@ export async function readSnapshot(dir: string): Promise<Snapshot> {
     }
   }
   for (const folder of WRITTEN_FOLDERS) await walk(folder, 0)
-  return { files, bytes }
+  return { files, bytes, tooBig }
+}
+
+/** The files of a step made from `snap`: a file past the size limit stays as the step before had it, since it was not removed and what it holds now was not read. */
+function stepFiles(snap: Snapshot, before: Record<string, string> = {}): Record<string, string> {
+  const kept = snap.tooBig.filter(path => !Object.hasOwn(snap.files, path) && Object.hasOwn(before, path)).map(path => [path, before[path]])
+  return kept.length === 0 ? snap.files : { ...snap.files, ...Object.fromEntries(kept) }
 }
 
 /** A snapshot as text, with each file's version: what the YAML tab shows. */
@@ -132,13 +150,13 @@ export function openHistory(dir: string, options: HistoryOptions): History {
 
   const snapshot = () => readSnapshot(dir)
 
-  /** Writes a step for a snapshot, then trims the trail when it has grown past the limit. */
-  async function append(snap: Snapshot, label: string, source: StepSource): Promise<Step> {
+  /** Writes a step that holds `files`, then trims the trail when it has grown past the limit. */
+  async function append(files: Record<string, string>, bytes: Map<string, Uint8Array>, label: string, source: StepSource): Promise<Step> {
     // Never earlier than, or the same millisecond as, the step this program wrote before, so ids keep the order the steps were made in.
     const time = new Date(Math.max(clock().getTime(), lastMs + 1))
     lastMs = time.getTime()
-    const step: Step = { id: stepId(time, random()), time: time.toISOString(), label, source, app: options.app, files: snap.files }
-    await store.putStep(step, snap.bytes)
+    const step: Step = { id: stepId(time, random()), time: time.toISOString(), label, source, app: options.app, files }
+    await store.putStep(step, bytes)
     failure = undefined
     // Trimming reads every step, so it waits until there are HISTORY_SLACK more than the limit. It is housekeeping: the step is written, whatever happens here.
     try {
@@ -187,21 +205,23 @@ export function openHistory(dir: string, options: HistoryOptions): History {
   const record: History['record'] = (label, source) => guarded(async () => {
     const snap = await snapshot()
     const newest = await store.latest()
-    if (!newest && Object.keys(snap.files).length === 0) return undefined
-    if (newest && sameFiles(newest.files, snap.files) && !(isLabelled(source) && !isLabelled(newest.source))) return undefined
-    return await append(snap, label ?? fallbackLabel(changedPaths(newest?.files ?? {}, snap.files)), source)
+    const files = stepFiles(snap, newest?.files)
+    if (!newest && Object.keys(files).length === 0) return undefined
+    if (newest && sameFiles(newest.files, files) && !(isLabelled(source) && !isLabelled(newest.source))) return undefined
+    return await append(files, snap.bytes, label ?? fallbackLabel(changedPaths(newest?.files ?? {}, files)), source)
   }, undefined)
 
-  const ensureCurrent: History['ensureCurrent'] = why => guarded<Ensured>(async () => {
-    const snap = await snapshot()
+  const ensureCurrent = (why: 'open' | 'watch' | 'write', whole = false) => guarded<Ensured>(async () => {
+    const snap = await readSnapshot(dir, whole)
     const newest = await store.latest()
+    const files = stepFiles(snap, newest?.files)
     if (!newest) {
-      if (Object.keys(snap.files).length === 0) return { saved: true }
-      return { saved: true, id: (await append(snap, FIRST_LABEL, 'first')).id }
+      if (Object.keys(files).length === 0) return { saved: true }
+      return { saved: true, id: (await append(files, snap.bytes, FIRST_LABEL, 'first')).id }
     }
-    if (sameFiles(newest.files, snap.files)) return { saved: true, id: await shownStepId() }
-    const label = why === 'open' ? CLOSED_LABEL : outsideLabel(changedPaths(newest.files, snap.files))
-    return { saved: true, id: (await append(snap, label, 'outside')).id }
+    if (sameFiles(newest.files, files)) return { saved: true, id: await shownStepId() }
+    const label = why === 'open' ? CLOSED_LABEL : outsideLabel(changedPaths(newest.files, files))
+    return { saved: true, id: (await append(files, snap.bytes, label, 'outside')).id }
   }, { saved: false })
 
   return {
@@ -232,7 +252,7 @@ export function openHistory(dir: string, options: HistoryOptions): History {
     },
 
     record,
-    ensureCurrent,
+    ensureCurrent: why => ensureCurrent(why),
 
     async restore(id, seen, label) {
       const failed = (e: unknown): RestoreResult => ({ ok: false, kind: 'failed', message: `Couldn't restore: ${e instanceof Error ? e.message : String(e)}` })
@@ -248,13 +268,14 @@ export function openHistory(dir: string, options: HistoryOptions): History {
           if (!bytes) return { ok: false, kind: 'failed', message: `Couldn't restore: the saved copy of ${path} is gone.` }
           wanted.set(path, bytes)
         }
-        // The files as they are now are saved first, so a restore can never lose work that was never recorded.
-        const ensured = await ensureCurrent('write')
+        // The files as they are now are saved first, so a restore can never lose work that was never recorded. Here that takes in a file past the size limit: this replaces it.
+        const ensured = await ensureCurrent('write', true)
         if (!ensured.saved) return { ok: false, kind: 'unsaved', message: `Can't restore: history isn't being saved (${failure ?? 'unknown reason'}).` }
-        const before = await snapshot()
+        const before = await readSnapshot(dir, true)
+        const told = (path: string) => (before.tooBig.includes(path) ? null : before.files[path] ?? null) // the caller was never given a version of a file past the limit
         const paths = [...new Set([...Object.keys(target.files), ...Object.keys(before.files)])].sort(restoreOrder)
         const conflict: RestoreResult = { ok: false, kind: 'conflict', message: CHANGED_OUTSIDE }
-        if (paths.some(path => (before.files[path] ?? null) !== (seen[path] ?? null))) return conflict
+        if (paths.some(path => told(path) !== (seen[path] ?? null))) return conflict
         try {
           for (const path of paths) {
             if (target.files[path] === before.files[path]) continue

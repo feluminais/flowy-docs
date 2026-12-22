@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { modelFiles } from '../src/core/modelfiles.ts'
 import { startServer } from '../src/node/server.ts'
 import { shop } from '../test/fixtures.ts'
+import { frames, onItsWay } from './waits.ts'
 
 // The payload card on a paused dot, over Plum's "Customer places an order": step 2 is the Basket call, answered with Receipt; step 1 sends nothing.
 
@@ -21,10 +22,9 @@ async function pauseMidSend(page: Page, which = '.blob', path = '/#ordering/plac
   await player(page).waitFor()
   await player(page).getByRole('button', { name: 'Next', exact: true }).click()
   await expect(player(page)).toContainText(step)
-  await dots(page, which).first().waitFor()
-  await page.waitForTimeout(150)
+  await onItsWay(dots(page, which).first())
   await button(page, 'Pause').click()
-  await page.waitForTimeout(100) // the frame of the paused moment
+  await frames(page) // the frame of the paused moment
 }
 
 async function hover(page: Page, target: Locator) {
@@ -59,7 +59,7 @@ test('the card stays while the pointer is on it, at most 380 by 320', async ({ p
   await hover(page, hit(page).first())
   await expect(card(page)).toBeVisible()
   await hover(page, card(page))
-  await page.waitForTimeout(400)
+  await page.waitForTimeout(400) // longer than it takes to close when the pointer leaves
   await expect(card(page)).toBeVisible()
   const box = (await card(page).boundingBox())!
   expect(box.width).toBeLessThanOrEqual(380)
@@ -110,7 +110,6 @@ test('leaving the dot closes the card', async ({ page }) => {
   await expect(card(page)).toBeVisible()
   const canvas = (await page.locator('.main-flow').boundingBox())!
   await page.mouse.move(canvas.x + 20, canvas.y + 20)
-  await page.waitForTimeout(400)
   await expect(card(page)).toHaveCount(0)
 })
 
@@ -133,7 +132,7 @@ test('a dot whose step sends nothing has no card', async ({ page }) => {
   }
   await dots(page).first().waitFor()
   await button(page, 'Pause').click()
-  await page.waitForTimeout(100)
+  await frames(page)
   await expect(dots(page).first()).toBeVisible()
   await expect(hit(page)).toHaveCount(0)
 })
@@ -192,8 +191,7 @@ test('moved to another dot of a burst, the card goes beside it and starts at its
     await expect(player(page)).toContainText('Step 2 of')
     await dots(page).nth(2).waitFor()
     await button(page, 'Pause').click()
-    await page.waitForTimeout(100)
-    expect(await hit(page).count()).toBeGreaterThan(1)
+    await expect.poll(() => hit(page).count()).toBeGreaterThan(1)
     await hover(page, hit(page).first())
     await expect(card(page)).toBeVisible()
     await card(page).evaluate(el => { el.scrollTop = 200 })
@@ -228,10 +226,9 @@ test('in a comparison, a pane paused mid-send shows its dot\'s payload, inside t
     await pane.locator('.player').waitFor()
     await pane.locator('.player').getByRole('button', { name: 'Next', exact: true }).click()
     await expect(pane.locator('.player')).toContainText('Step 2 of')
-    await pane.locator('.motion g[data-beat]:has(> .blob):visible').first().waitFor()
-    await page.waitForTimeout(150)
+    await onItsWay(pane.locator('.motion g[data-beat]:has(> .blob):visible').first())
     await pane.locator('.player').getByRole('button', { name: 'Pause', exact: true }).click()
-    await page.waitForTimeout(100)
+    await frames(page)
     await hover(page, pane.locator('.dot-hit').first())
     await expect(card(page)).toHaveCount(1)
     await expect(pane.locator('.dot-card').getByRole('heading')).toHaveText('Order')
@@ -253,7 +250,6 @@ test('dragging the canvas closes the card, and it stays closed while the drag go
   const box = (await hit(page).first().boundingBox())!
   await page.mouse.down()
   await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 20, { steps: 6 })
-  await page.waitForTimeout(100)
   await expect(card(page)).toHaveCount(0)
   await page.mouse.up()
 })

@@ -119,7 +119,7 @@ export function useModel(): {
       await load()
       return message
     })
-    queue.current = run
+    queue.current = run.catch(() => undefined)
     return run
   }, [load])
 
@@ -131,7 +131,7 @@ export function useModel(): {
       await load()
       return message
     })
-    queue.current = run
+    queue.current = run.catch(() => undefined)
     return run
   }, [edit, load])
 
@@ -146,7 +146,7 @@ export function useModel(): {
       await load()
       return done.message
     })
-    queue.current = run
+    queue.current = run.catch(() => undefined)
     return run
   }, [load])
 
@@ -163,7 +163,7 @@ export function useModel(): {
       await load()
       return message
     })
-    queue.current = run
+    queue.current = run.catch(() => undefined)
     return run
   }, [load])
   const undo = useCallback(() => step(undos, redos, 'undo'), [step])

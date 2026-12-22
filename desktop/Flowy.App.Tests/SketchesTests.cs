@@ -52,24 +52,6 @@ public class SketchesTests
     }
 
     [AvaloniaFact]
-    public async Task A_sketch_kept_in_the_old_drafts_folder_is_listed_and_opened_from_there()
-    {
-        using var temp = new TempFolder();
-        var model = Setup(temp, sketch: null);
-        Directory.CreateDirectory(Path.Combine(model, "drafts", "old-idea"));
-        File.WriteAllText(Path.Combine(model, "drafts", "old-idea", "model.yaml"), "name: Old idea\n" + Plain);
-        var reader = await Open(model);
-        Assert.Equal(["Old idea"], reader.SketchesGroup.RowNames);
-        var asked = new List<string>();
-        reader.ModelPicked += asked.Add;
-        reader.SketchesGroup.PressRow("Old idea");
-        Assert.Equal([Path.Combine(model, "drafts", "old-idea")], asked);
-        var inside = await Open(asked[0]);
-        Assert.Equal("Plum", inside.SketchOwner);
-        Assert.False(inside.SketchesGroup.IsVisible);
-    }
-
-    [AvaloniaFact]
     public async Task With_no_sketches_the_group_says_so_above_the_button()
     {
         using var temp = new TempFolder();

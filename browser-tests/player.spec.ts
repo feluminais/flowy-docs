@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { frames, onItsWay } from './waits.ts'
 
 // The flow player over Plum's "Customer places an order": Play and Pause freeze a step where it is and carry on from there, and Autoplay takes away the stops between steps.
 
@@ -17,10 +18,9 @@ const dot = (page: Page) => page.locator('.motion g[data-beat]:has(> .blob):visi
 
 test('Pause freezes the dot and Play carries on from there', async ({ page }) => {
   await openFlow(page)
-  await dot(page).waitFor() // a flow opens with its first step moving
-  await page.waitForTimeout(200)
+  await onItsWay(dot(page)) // a flow opens with its first step moving
   await button(page, 'Pause').click()
-  await page.waitForTimeout(100) // the frame of the paused moment
+  await frames(page) // the frame of the paused moment
   const frozen = await dot(page).getAttribute('transform')
   await page.waitForTimeout(600)
   expect(await dot(page).getAttribute('transform')).toBe(frozen)
@@ -43,7 +43,7 @@ test('Pausing in the rest between steps does not move on, and Play goes on', asy
 
 test('Next while paused stays paused on the first frame of the next step', async ({ page }) => {
   await openFlow(page)
-  await page.waitForTimeout(300)
+  await dot(page).waitFor()
   await button(page, 'Pause').click()
   await player(page).getByRole('button', { name: 'Next' }).click()
   await expect(player(page)).toContainText('Step 2 of')
@@ -107,7 +107,7 @@ test('Pause stops the dots of an open stream', async ({ page }) => {
   const dots = page.locator('svg.channels .stream-dots').first()
   const offset = () => dots.evaluate(el => getComputedStyle(el).strokeDashoffset)
   await expect(button(page, 'Play')).toBeVisible()
-  await page.waitForTimeout(150) // the frame of the paused moment, under load too
+  await frames(page) // the frame of the paused moment
   const held = await offset()
   await page.waitForTimeout(500)
   expect(await offset()).toBe(held)
@@ -118,7 +118,25 @@ test('Play does not bring an open channel in again', async ({ page }) => {
   await expect.poll(() => opacity(page), { timeout: 8000 }).toBe('1')
   await page.keyboard.press('Space')
   await page.keyboard.press('Space')
-  await page.waitForTimeout(100)
+  await frames(page)
+  expect(await opacity(page)).toBe('1')
+})
+
+test('A channel paused in the last moment of coming in does not come in again on Play', async ({ page }) => {
+  await openLiveMap(page)
+  await expect.poll(() => opacity(page), { timeout: 8000 }).toBe('1')
+  await page.keyboard.press('Space')
+  await expect(button(page, 'Play')).toBeVisible()
+  // As a pause that lands on the last frame leaves it: held, at its very end.
+  await channel(page).evaluate(el => {
+    for (const a of el.getAnimations()) {
+      a.pause()
+      a.currentTime = Number(a.effect!.getComputedTiming().endTime)
+    }
+  })
+  await page.keyboard.press('Space')
+  await expect(button(page, 'Pause')).toBeVisible()
+  await frames(page)
   expect(await opacity(page)).toBe('1')
 })
 
@@ -188,14 +206,13 @@ test('A flow stopped and opened again plays its first step from the start', asyn
 
 test('Turning Repeat off and on while paused keeps the frozen moment', async ({ page }) => {
   await openFlow(page)
-  await dot(page).waitFor()
-  await page.waitForTimeout(200)
+  await onItsWay(dot(page))
   await button(page, 'Pause').click()
-  await page.waitForTimeout(100)
+  await frames(page)
   const frozen = await dot(page).getAttribute('transform')
   await repeat(page).click()
   await repeat(page).click()
-  await page.waitForTimeout(200)
+  await frames(page, 12)
   expect(await dot(page).getAttribute('transform', { timeout: 1000 })).toBe(frozen)
 })
 
@@ -428,4 +445,25 @@ test.describe('on a phone', () => {
     expect(bar.width).toBeGreaterThan((await player(page).boundingBox())!.width - 40) // the whole width of the strip but its padding
     expect((await next.locator('.word').boundingBox())!.width).toBeLessThanOrEqual(1) // the word is kept for a screen reader only
   })
+})
+
+test('The height the player is dragged to is kept over a reload, and a double-click on its edge puts it back', async ({ page }) => {
+  await openFlow(page)
+  const height = async () => Math.round((await player(page).boundingBox())!.height)
+  const usual = await height()
+  const edge = page.getByRole('separator', { name: 'Resize flow player' })
+  const box = (await edge.boundingBox())!
+  await page.mouse.move(box.x + 60, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 60, box.y + box.height / 2 - 90, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(height).toBe(usual + 90)
+  await page.reload()
+  await player(page).waitFor()
+  await expect.poll(height).toBe(usual + 90)
+  await edge.dblclick()
+  await expect.poll(height).toBe(usual)
+  await page.reload()
+  await player(page).waitFor()
+  await expect.poll(height).toBe(usual)
 })

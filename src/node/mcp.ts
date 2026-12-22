@@ -1,6 +1,4 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { ANIMATION_KINDS, CHANNEL_KINDS, EFFECTS } from '../core/animation.ts'
@@ -30,9 +28,9 @@ import { GROUP_KINDS } from '../core/structure.ts'
 import { strandCandidates, strandOf } from '../core/strands.ts'
 import { computeView, nameOf, placeStep, stepEnds } from '../core/views.ts'
 import { blockedMessage, commitEdit, firstBlocked } from './commit.ts'
-import { hashBytes, loadDir, loadReport, loadRuns, missingPaths, saveRunCompare, VersionConflict } from './files.ts'
+import { loadDir, loadReport, loadRuns, missingPaths, saveRunCompare, VersionConflict } from './files.ts'
 import type { Report } from './files.ts'
-import { hasSketch, listSketches, sketchDir } from './sketches.ts'
+import { hasSketch, listSketches, modelOfSketch, sketchDir } from './sketches.ts'
 import { createSketch, deleteSketch } from './sketchwrites.ts'
 import { registerGuidance } from './guidance.ts'
 import type { History } from './history.ts'
@@ -173,7 +171,7 @@ export function createMcpServer(modelDir: string, history?: History, sketchHisto
   const server = new McpServer({ name: 'flowy-docs', version: '0.1.0' }, { instructions: INSTRUCTIONS })
 
   // A tool given `sketch` works on that sketch's folder instead of the model's (see core/sketches.ts). The folder rides with the call, so calls
-  // that inOrder queues each keep their own. A sketch has a history of its own, apart from the model's. `draft` is the old name of the argument.
+  // that inOrder queues each keep their own. A sketch has a history of its own, apart from the model's.
   const place = new AsyncLocalStorage<string>()
   const here = () => place.getStore() ?? modelDir
   const sketchHistories = new Map<string, History | undefined>()
@@ -184,14 +182,11 @@ export function createMcpServer(modelDir: string, history?: History, sketchHisto
     return sketchHistories.get(at)
   }
   const sketchArg = z.string().max(64).optional().describe('A sketch id (get_sketches names them): work on that sketch instead of the model. Left out, the model.')
-  const draftArg = z.string().max(64).optional().describe('Deprecated, the old name of sketch.')
   const tool: McpServer['registerTool'] = (name, config, cb) => {
     const call = cb as (...args: unknown[]) => unknown
     const bare = config.inputSchema === undefined // a tool with no input is called with `extra` alone
     const run = (input: unknown, extra: unknown) => (bare ? call(extra) : call(input, extra))
-    return server.registerTool(name, { ...config, inputSchema: { ...(config.inputSchema as z.ZodRawShape | undefined), sketch: sketchArg, draft: draftArg } }, (async ({ sketch: named, draft: oldName, ...input }: { sketch?: string; draft?: string }, extra: unknown) => {
-      if (named !== undefined && oldName !== undefined && named !== oldName) return fail('Give sketch, not both sketch and draft: draft is the old name of the same argument.')
-      const sketch = named ?? oldName
+    return server.registerTool(name, { ...config, inputSchema: { ...(config.inputSchema as z.ZodRawShape | undefined), sketch: sketchArg } }, (async ({ sketch, ...input }: { sketch?: string }, extra: unknown) => {
       if (sketch === undefined) return await run(input, extra)
       if (!hasSketch(modelDir, sketch)) return fail(`There is no sketch "${sketch}". get_sketches names the sketches there are; new_sketch makes one.`)
       return await place.run(sketchDir(modelDir, sketch), () => run(input, extra))
@@ -551,15 +546,15 @@ export function createMcpServer(modelDir: string, history?: History, sketchHisto
     for (let attempt = 1; ; attempt++) {
       try {
         const loaded = await loadDir(here())
-        const { runs } = await loadRuns(here(), loaded.model)
+        const { runs, versions } = await loadRuns(here(), loaded.model)
         if (!Object.hasOwn(runs, runId)) return fail(`unknown run "${runId}"`)
         if (tag?.with === runId) return fail(`run "${runId}" cannot compare with itself`)
         if (tag !== undefined && !Object.hasOwn(runs, tag.with)) return fail(`unknown run "${tag.with}"`)
         const rel = pathOf(FILE_KINDS.run, runId)
         const blocked = firstBlocked(loaded, [rel])
         if (blocked) return fail(`Refused, nothing saved. ${blockedMessage(blocked.blocking, rel)}`)
-        const version = hashBytes(await readFile(join(here(), rel)))
-        await saveRunCompare(here(), rel, tag, version, async () => { await hist()?.ensureCurrent('write') })
+        const version = versions[rel]
+        await saveRunCompare(here(), rel, tag, version)
         return ok(done)
       } catch (e) {
         if (!(e instanceof VersionConflict)) return fail(e)
@@ -678,27 +673,22 @@ export function createMcpServer(modelDir: string, history?: History, sketchHisto
     annotations: destructive,
   }, input => write(m => deleteMode(m, input.analysis, input.id), `Deleted ${input.id} from ${input.analysis}.`, mcpLabel('delete_failure', input)))
 
-  /** get_sketches, new_sketch and delete_sketch are each registered twice: under their name, and under the old draft name as a deprecated alias that answers the old way. */
-  const getSketches = () => inOrder(async () => ok({ sketches: await listSketches(modelDir) }))
   server.registerTool('get_sketches', {
     description: 'The sketches of this model: id and name. A sketch is a model of its own in flowy/sketches/<id>/, for sketching a system or a flow apart from the model.',
     inputSchema: {},
     annotations: readOnly,
-  }, getSketches)
-  server.registerTool('get_drafts', {
-    description: 'Deprecated, use get_sketches. The sketches of this model, answered under the old key "drafts".',
-    inputSchema: {},
-    annotations: readOnly,
-  }, () => inOrder(async () => ok({ drafts: await listSketches(modelDir) })))
-
-  const newSketchInput = {
-    id: id('Sketch id, also its folder name'),
-    name: z.string().min(1).max(200).describe('What the sketch is called, e.g. "LAN transfer"'),
-    about: z.string().optional().describe('Markdown: what the sketch tries out. Its first paragraph is what a reader sees first.'),
-    copy: z.array(z.string().max(64)).max(500).optional().describe('Ids of shapes of the model to start with. Left out, the sketch starts empty.'),
-  }
-  const makeSketch = (input: { id: string; name: string; about?: string; copy?: string[] }) => inOrder(async () => {
+  }, () => inOrder(async () => ok({ sketches: await listSketches(modelDir) })))
+  server.registerTool('new_sketch', {
+    description: 'Make a sketch: a model of its own in flowy/sketches/<id>/, for sketching a system or a flow without touching the model. It starts with copies of the shapes copy names, the shapes they sit in and the lines between them; later changes to the model never reach the copies. The sketch draws a line for each connection (pairs: separate in its model.yaml), so connections between the same two shapes run side by side and a flow step can name one with via. Then give sketch: <id> to any other tool to read or write the sketch. A sketch is a design: unless the user says otherwise, its flows tell the whole story, with motion, the payloads that move and the steps that fail, and every shape, line, flow and step that already exists in the repo lists its files under code. Read flowy://rules/flows and flowy://rules/code first.',
+    inputSchema: {
+      id: id('Sketch id, also its folder name'),
+      name: z.string().min(1).max(200).describe('What the sketch is called, e.g. "LAN transfer"'),
+      about: z.string().optional().describe('Markdown: what the sketch tries out. Its first paragraph is what a reader sees first.'),
+      copy: z.array(z.string().max(64)).max(500).optional().describe('Ids of shapes of the model to start with. Left out, the sketch starts empty.'),
+    },
+  }, input => inOrder(async () => {
     try {
+      if (modelOfSketch(modelDir) !== undefined) return fail("A sketch can't hold sketches.")
       const { model } = await loadDir(modelDir)
       await createSketch(modelDir, input.id, newSketch(model, input))
       const sketch = (await loadDir(sketchDir(modelDir, input.id))).model
@@ -706,34 +696,22 @@ export function createMcpServer(modelDir: string, history?: History, sketchHisto
     } catch (e) {
       return fail(e)
     }
-  })
-  server.registerTool('new_sketch', {
-    description: 'Make a sketch: a model of its own in flowy/sketches/<id>/, for sketching a system or a flow without touching the model. It starts with copies of the shapes copy names, the shapes they sit in and the lines between them; later changes to the model never reach the copies. The sketch draws a line for each connection (pairs: separate in its model.yaml), so connections between the same two shapes run side by side and a flow step can name one with via. Then give sketch: <id> to any other tool to read or write the sketch. A sketch is a design: unless the user says otherwise, its flows tell the whole story, with motion, the payloads that move and the steps that fail, and every shape, line, flow and step that already exists in the repo lists its files under code. Read flowy://rules/flows and flowy://rules/code first.',
-    inputSchema: newSketchInput,
-  }, makeSketch)
-  server.registerTool('new_draft', {
-    description: 'Deprecated, use new_sketch: it makes the same sketch.',
-    inputSchema: newSketchInput,
-  }, makeSketch)
+  }))
 
-  const removeSketch = (input: { id: string }) => inOrder(async () => {
-    try {
-      await deleteSketch(modelDir, input.id)
-      return ok(`Deleted sketch ${input.id}.`)
-    } catch (e) {
-      return fail(e)
-    }
-  })
   server.registerTool('delete_sketch', {
     description: 'Delete a sketch and every file in it. The model is not touched.',
     inputSchema: { id: id('Sketch id') },
     annotations: destructive,
-  }, removeSketch)
-  server.registerTool('delete_draft', {
-    description: 'Deprecated, use delete_sketch: it deletes the same sketch.',
-    inputSchema: { id: id('Sketch id') },
-    annotations: destructive,
-  }, removeSketch)
+  }, input => inOrder(async () => {
+    try {
+      const at = sketchDir(modelDir, input.id)
+      await deleteSketch(modelDir, input.id)
+      sketchHistories.delete(at)
+      return ok(`Deleted sketch ${input.id}.`)
+    } catch (e) {
+      return fail(e)
+    }
+  }))
 
   registerGuidance(server)
   return server

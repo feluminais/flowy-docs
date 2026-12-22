@@ -35,7 +35,8 @@ public partial class App : Application
                 Dispatcher.UIThread.UnhandledException += (_, e) =>
                 {
                     e.Handled = true;
-                    shell.Windows.LastOrDefault()?.Reader.SetBanner($"Something went wrong: {e.Exception.Message}");
+                    var target = shell.Windows.LastOrDefault() ?? desktop.Windows.OfType<MainWindow>().LastOrDefault();
+                    target?.Reader.SetBanner($"Something went wrong: {e.Exception.Message}");
                 };
             Dispatcher.UIThread.Post(async () => await shell.LaunchAsync(options.Arguments, Environment.CurrentDirectory, options));
             // A few seconds after start-up, once, unless the reader turned it off. An uninstalled copy (a build, a clone) never asks.

@@ -72,3 +72,12 @@ test('beforeWrite runs once the write is certain to be tried, and sees the files
   await applyWrite(dir, 'PUT', 'model.yaml', { version: null, data: shop }, before)
   assert.deepEqual(seen, [false])
 })
+
+test('a write that would make a file too big to read is refused, and the file stays as it was', async t => {
+  const { dir } = await setup(t)
+  const { version } = (await applyWrite(dir, 'PUT', 'model.yaml', { version: null, data: shop })).body as { version: string }
+  const before = await readFile(join(dir, 'model.yaml'), 'utf8')
+  const data = { ...shop, about: 'x'.repeat(5 * 1024 * 1024) }
+  assert.deepEqual(await applyWrite(dir, 'PUT', 'model.yaml', { version, data }), { status: 400, body: { error: 'not a valid model.yaml: is 5.1 MB, more than the 5 MB Flowy reads' } })
+  assert.equal(await readFile(join(dir, 'model.yaml'), 'utf8'), before)
+})

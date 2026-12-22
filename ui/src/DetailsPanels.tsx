@@ -30,7 +30,7 @@ export function DetailsPanels({ model, view, side, open, comparing, editing, rec
       {open && side === undefined && view === ROOT && !comparing && <OverviewPanel model={model} totals={totals} editing={editing} run={run} onClose={onClose} />}
       {open && side?.kind === 'line' && (
         <LinePanel model={model} view={side.view ?? view} from={side.from} to={side.to} strand={side.strand} editing={editing} problems={problems} run={run} onClose={onClose} onDelete={onDelete} onHover={onHover}
-          onVisualize={onVisualize ? () => onVisualize({ view: side.view ?? view, from: side.from, to: side.to }) : undefined} focusLabel={side.focusLabel} />
+          onVisualize={onVisualize ? () => onVisualize({ view: side.view ?? view, from: side.from, to: side.to }) : undefined} focusLabel={side.focusLabel} announce={announce} />
       )}
       {editing && side?.kind === 'usedby' && (
         <UsedBy model={model} targets={side.targets} run={run} onFlag={onFlag}
@@ -45,7 +45,7 @@ export function DetailsPanels({ model, view, side, open, comparing, editing, rec
         <AddPanel model={model} view={view} run={run} onAdded={id => setSide({ kind: 'object', id })} onClose={onClose} />
       )}
       {open && recording && (
-        <Recorder model={model} view={view} rec={recording} onChange={rec => setSide({ kind: 'flow', ...rec })} onOpenFlow={onOpenFlow} run={run} onClose={onClose} />
+        <Recorder model={model} view={view} rec={recording} onChange={rec => setSide({ kind: 'flow', ...rec })} onOpenFlow={onOpenFlow} run={run} onClose={onClose} onDelete={announce} />
       )}
     </>
   )

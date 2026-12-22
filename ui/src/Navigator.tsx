@@ -1,3 +1,4 @@
+import { plural } from '../../src/core/text.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent, KeyboardEvent, ReactNode, Ref } from 'react'
 import type { Problem } from '../../src/core/problem.ts'
@@ -14,15 +15,13 @@ import { useFocusBack } from './focusback.ts'
 import { keyOf } from './keymap.ts'
 import { KeyItem, KeyRow } from './legend.tsx'
 import { MAX_WIDTH, MIN_WIDTH } from './navstate.ts'
-import type { NavTab } from './navstate.ts'
+import type { FlowsView, NavTab } from './navstate.ts'
 import { Paged } from './Paging.tsx'
 import { scrollToRow, visibleRows } from './window.ts'
 
 const ROW = 30 // px: every row of the tree is this tall, which is what lets it be windowed
 
 const classes = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ') || undefined
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
 /** The head of each panel on the left: its name, set as one tab. The rail moves between panels. */
 export function NavTitle({ title }: { title: string }) {
   return (
@@ -233,26 +232,26 @@ function TagBar({ tags, picked, onToggle }: { tags: FlowTag[]; picked: readonly 
  * Picking a flow goes to the level it plays in and plays it (or, while editing, opens it for editing). The tags in use filter the list, and so does the search.
  * A flow in a pair has a link mark.
  */
-export function FlowsTab({ model, editing, canEdit, current, compare, onOpen, onMove }: {
+export function FlowsTab({ model, editing, canEdit, current, compare, view: { query, closed, picked }, onView, onOpen, onMove }: {
   model: Model; editing: boolean; canEdit: boolean; current?: string; compare: RowCompare; onOpen: (flow: FlowRef) => void
+  /** What narrows the list. The reader holds it, so it is still there after a look at another tab. */
+  view: FlowsView; onView: (change: (now: FlowsView) => FlowsView) => void
   /** Files a flow in a folder ("" is the top of flows/): what dropping a flow on a folder does. Left out when nothing can be edited, and then rows are not dragged. */
   onMove?: (flowId: string, folder: string) => void
 }) {
   const [dragging, setDragging] = useState<string>()
   const [over, setOver] = useState<string>()
-  const [query, setQuery] = useState('')
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set())
-  const [picked, setPicked] = useState<readonly string[]>([])
+  const setQuery = (text: string) => onView(v => ({ ...v, query: text }))
   const list = useMemo(() => flowList(model, { editing, query, tags: picked, closed }), [model, editing, query, picked, closed])
   // A tag that no flow has any more is no filter: its button is gone, so it could not be let go of.
   const alive = useMemo(() => picked.filter(p => list.tags.some(t => tagKey(t.tag) === p)), [picked, list.tags])
   useEffect(() => {
-    if (alive.length !== picked.length) setPicked(alive)
+    if (alive.length !== picked.length) onView(v => ({ ...v, picked: alive }))
   }, [alive, picked])
   const filtering = query.trim() !== '' || picked.length > 0
   const flows = list.rows.flatMap(r => (r.kind === 'flow' ? [r.flow] : []))
-  const toggleFolder = (path: string) => setClosed(c => { const next = new Set(c); if (next.has(path)) next.delete(path); else next.add(path); return next })
-  const toggleTag = (key: string) => setPicked(p => (p.includes(key) ? p.filter(k => k !== key) : [...p, key]))
+  const toggleFolder = (path: string) => onView(v => { const next = new Set(v.closed); if (next.has(path)) next.delete(path); else next.add(path); return { ...v, closed: next } })
+  const toggleTag = (key: string) => onView(v => ({ ...v, picked: v.picked.includes(key) ? v.picked.filter(k => k !== key) : [...v.picked, key] }))
   // A flow dropped on a folder goes into it, and one dropped on another flow goes into that flow's folder; the top of flows/ is a row of its own while one is dragged.
   const drop = (folder: string) => dragging === undefined ? {} : {
     onDragOver: (e: DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== folder) setOver(folder) },
@@ -270,7 +269,7 @@ export function FlowsTab({ model, editing, canEdit, current, compare, onOpen, on
     <div key={f.id} role="group" aria-label={f.name} className={classes('flow-item', marked(f.folder), dragging === f.id && 'dragged')} draggable={onMove !== undefined || undefined} {...drop(f.folder)}
       onDragStart={e => { e.dataTransfer.setData(FLOW_DRAG, f.id); e.dataTransfer.effectAllowed = 'move'; setDragging(f.id) }}
       onDragEnd={() => { setDragging(undefined); setOver(undefined) }}>
-      <button className="flow-row" aria-current={f.id === current} style={{ paddingLeft: 6 + INDENT * depth + TWIST }} title={nameOf(model, f.view)} onClick={() => onOpen(f)}>
+      <button className="flow-row" aria-current={f.id === current} style={{ paddingLeft: 6 + INDENT * depth + TWIST }} title={`${f.name}\n${nameOf(model, f.view)}`} onClick={() => onOpen(f)}>
         {editing ? <Pencil size={15} /> : <Play size={15} />}
         <span className="name">{f.name}</span>
         {f.linked && <LinkedMark partners={f.partners} />}
@@ -327,6 +326,9 @@ type ExplorerProps = {
   editing: boolean
   expanded: ReadonlySet<string>
   onToggle: (id: string, expand: boolean) => void
+  /** The text the tree is narrowed to. The reader holds it, as `view` of the Flows tab. */
+  filter: string
+  onFilter: (text: string) => void
   /** The level the canvas shows, the shape selected on it, and the flow playing: what the tree marks. */
   here: string
   selected?: string
@@ -342,8 +344,7 @@ type ExplorerProps = {
  * The whole documentation as a tree: a summary line, a filter, and the rows (see core/outline.ts), drawn a window at a time so a model of
  * thousands of shapes stays smooth. It keeps the row you are on in view as you zoom on the canvas, but not while you are using the tree.
  */
-export function Explorer({ model, problems, editing, expanded, onToggle, here, selected, playing, onPick, onOpen, compare }: ExplorerProps) {
-  const [filter, setFilter] = useState('')
+export function Explorer({ model, problems, editing, expanded, onToggle, filter, onFilter, here, selected, playing, onPick, onOpen, compare }: ExplorerProps) {
   const [focus, setFocus] = useState<string>()
   const [scrollTop, setScrollTop] = useState(0)
   const [height, setHeight] = useState(400)
@@ -402,10 +403,10 @@ export function Explorer({ model, problems, editing, expanded, onToggle, here, s
         {plural(totals.shapes, 'shape')} · {plural(totals.flows, 'flow')}
         {totals.problems > 0 && <span className="bad"> · {plural(totals.problems, 'problem')}</span>}
       </p>
-      <SearchField value={filter} label="Filter the tree" onChange={setFilter} inputRef={find}
+      <SearchField value={filter} label="Filter the tree" onChange={onFilter} inputRef={find}
         onKeyDown={e => {
           if (e.key === 'Escape' && filter !== '') {
-            setFilter('')
+            onFilter('')
             e.stopPropagation()
           } else if (e.key === 'ArrowDown' && rows.length > 0) {
             setFocus(rows[0].key)

@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { RULES } from './rules.ts'
 
@@ -110,13 +110,6 @@ export function registerGuidance(server: McpServer): void {
     if (!existsSync(path)) continue
     server.registerResource(file.replace(/\.md$/, '').replace('/', '-'), `flowy://docs/${file}`, { title, description, mimeType: 'text/markdown' }, async uri => ({
       contents: [{ uri: uri.href, mimeType: 'text/markdown', text: await readFile(path, 'utf8') }],
-    }))
-  }
-  const sketches = `${docsDir}guide/sketches.md`
-  if (existsSync(sketches)) {
-    // The sketches guide was flowy://docs/guide/drafts.md. It still reads there, but a listing shows only the new address.
-    server.registerResource('guide-drafts', new ResourceTemplate('flowy://docs/guide/drafts.md', { list: undefined }), { title: 'Guide: sketches (old address)', description: 'Deprecated, read flowy://docs/guide/sketches.md.', mimeType: 'text/markdown' }, async uri => ({
-      contents: [{ uri: uri.href, mimeType: 'text/markdown', text: await readFile(sketches, 'utf8') }],
     }))
   }
 }

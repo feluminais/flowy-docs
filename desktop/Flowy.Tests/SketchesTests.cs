@@ -145,10 +145,6 @@ public class SketchesTests
     [InlineData("sketches/group-orders/layout.yaml", false)]
     [InlineData("sketches/group-orders/flows/a.yaml", false)]
     [InlineData("sketches/group-orders/flows", false)]
-    [InlineData("drafts", false)] // the old name of the folder counts the same
-    [InlineData("drafts/group-orders", true)]
-    [InlineData("drafts/group-orders/model.yaml", true)]
-    [InlineData("drafts/group-orders/flows/a.yaml", false)]
     public void A_change_in_sketches_counts_only_when_it_adds_or_takes_away_a_sketch(string rel, bool expected) =>
         Assert.Equal(expected, FolderLayout.IsPartOfModel(rel));
 
@@ -236,58 +232,5 @@ public class SketchesTests
     {
         var plum = Path.Combine(Repo.Root, "docs", "demo", "flowy");
         Assert.Contains(new SketchInfo("group-orders", "Group orders"), Sketches.List(plum));
-    }
-
-    /// <summary>A repo with a model in flowy/ and a sketch made before the rename, in drafts/. Returns the model folder.</summary>
-    private static string SetupLegacy(TempDir temp)
-    {
-        temp.Write("flowy/model.yaml", "name: Plum\nobjects: {}\nconnections: []\n");
-        temp.Write("flowy/drafts/old-idea/model.yaml", "name: Old idea\nobjects: {}\nconnections: []\n");
-        return Path.Combine(temp.Dir, "flowy");
-    }
-
-    [Fact]
-    public void A_sketch_kept_in_the_old_drafts_folder_is_listed_found_and_opened_like_any_other()
-    {
-        using var temp = new TempDir();
-        var model = SetupLegacy(temp);
-        var old = Path.Combine(model, "drafts", "old-idea");
-        Assert.Equal([new SketchInfo("old-idea", "Old idea")], Sketches.List(model));
-        Assert.True(Sketches.Has(model, "old-idea"));
-        Assert.Equal(old, Sketches.DirOf(model, "old-idea"));
-        Assert.Equal(Path.GetFullPath(model), Sketches.ModelOf(old));
-        Assert.Equal(Path.GetFullPath(temp.Dir), Sketches.RepoOf(old));
-        Assert.Equal($"old-idea (sketch of {Path.GetFileName(temp.Dir)})", ModelFolders.Title(old));
-        Assert.Equal("Old idea", FolderLoader.Load(old).Model.ProjectName);
-    }
-
-    [Fact]
-    public void Sketches_of_both_folders_are_listed_together_and_one_in_sketches_wins_over_the_same_id_in_drafts()
-    {
-        using var temp = new TempDir();
-        var model = SetupLegacy(temp);
-        temp.Write("flowy/sketches/new-idea/model.yaml", "name: New idea\n");
-        temp.Write("flowy/sketches/old-idea/model.yaml", "name: Old idea, moved\n");
-        Assert.Equal([new SketchInfo("new-idea", "New idea"), new SketchInfo("old-idea", "Old idea, moved")], Sketches.List(model));
-        Assert.Equal(Path.Combine(model, "sketches", "old-idea"), Sketches.DirOf(model, "old-idea"));
-    }
-
-    [Fact]
-    public void A_new_sketch_goes_to_sketches_and_never_takes_an_id_that_a_sketch_in_drafts_has()
-    {
-        using var temp = new TempDir();
-        var model = SetupLegacy(temp);
-        var made = Sketches.Create(model, "Old idea");
-        Assert.Equal(Path.Combine(model, "sketches", "old-idea-2"), made);
-        Assert.False(Directory.Exists(Path.Combine(model, "drafts", "old-idea-2")));
-        Assert.Equal(["old-idea", "old-idea-2"], Sketches.List(model).Select(s => s.Id));
-    }
-
-    [Fact]
-    public void A_legacy_sketch_is_not_a_model_of_the_repo_for_the_picker()
-    {
-        using var temp = new TempDir();
-        SetupLegacy(temp);
-        Assert.Equal(["flowy"], RepoModels.Find(temp.Dir).Select(m => m.Id));
     }
 }

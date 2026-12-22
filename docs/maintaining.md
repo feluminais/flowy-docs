@@ -402,7 +402,7 @@ Animation showcase (`npm run build:ui && node src/cli.ts --dir docs/showcase/flo
 - [ ] Play "Customer places an order" and press Space while a dot is on its way: it stops where it is, and Space again carries it on from there.
 - [ ] Click Next, then press Space: the step pauses and stays the same step. Press Tab until Next has its outline, then press Space: it goes to the next step. Both readers.
       Pause on "The customer follows the courier" while the live map comes in: it stays half drawn, and its dots stand still. Pause, then drag the bar
-      to a fifth of the way into step 3: the card says Step 3, the button says Play and the dot stands near the start of its line. Let go of the bar while it plays and it carries on. Pick 2×:
+      to a fifth of the way into step 3: the card says Step 3, the button says Play and the dot stands near the start of its line. Pick 2×:
       a step plays in about half the time, and the speed is still 2× after a reload (the browser) or for the next flow (the desktop app).
       Click a few pixels above a cell of the bar: the card goes to that step and moment. Step through Support refunds an order: the card's top edge and its
       buttons never move, and on its last step Repeat is greyed out with "Nothing moves on this step". The buttons read Back, Play, Next, Autoplay. On step 2 of

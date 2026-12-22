@@ -217,6 +217,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
             (places, active) => _perfPanel.SetPlaces(places, active, false), frame => TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ => frame()), () => Still));
         _playback = new Playback(new PlaybackHooks(() => Comparing ? null : PlayWhere(), () => _canvas.StepMoving, Refresh, _canvas.Clock.After, _canvas.Clock));
         _playback.AutoToggled += on => AutoplayPicked?.Invoke(on);
+        _playback.SpeedChanged += speed => SpeedPicked?.Invoke(speed);
         WirePerformance();
         _panels = new Panels(_nav, _rail, _detailsRail, _navSash, _detailsSash, _panel, _canvas, _perf, _host);
         _panels.Changed += state => NavigatorChanged?.Invoke(state);
@@ -252,9 +253,9 @@ internal sealed partial class ReaderView : Grid, IDisposable
             .Select(c => c.TranslatePoint(new Point(0, 0), _canvas) is { } at ? new Avalonia.Rect(at, c.Bounds.Size) : default)
             .Where(r => r.Width > 0)];
         _player.Speed += _playback.SetSpeed;
-        _player.ScrubStart += _playback.ScrubStart;
+        _player.FoldChanged += folded => PlayerFoldedPicked?.Invoke(folded);
+        _player.HeightChanged += height => PlayerHeightPicked?.Invoke(height);
         _player.ScrubTo += _playback.ScrubTo;
-        _player.ScrubEnd += _playback.ScrubEnd;
         _player.Replay += _playback.Replay;
         _player.OpenFlow += OpenLinked;
         _player.BackToFlow += GoBack;
@@ -800,7 +801,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
                 _panel.ShowObject(model, id, _folder!.Problems, _codeBase, new LinkContext(_repoRoot!, () => CustomApp(), RunLink), OpenObject, SetHover, StateHere(id));
                 break;
             case Side.Line { From: var from, To: var to, Strand: var strand } when Editing:
-                _panel.ShowLineEditor(model, view, from, to, _folder!.Problems, RunAsync, CloseDetails, AskDelete, strand, SetHover);
+                _panel.ShowLineEditor(model, view, from, to, _folder!.Problems, RunAsync, CloseDetails, AskDelete, strand, SetHover, text => ShowNotice(text, 0, () => _ = UndoAsync()));
                 break;
             case Side.Line { From: var from, To: var to, View: var lineView, Strand: var strand }:
                 var targetView = lineView ?? view;
@@ -811,7 +812,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
                 break;
             case Side.Flow { Rec: var rec } when Editing:
                 _panel.ShowRecorder(model, view, rec, RunAsync,
-                    r => _gestures.SetRecording(r), name => Navigation.NewId(name, model.Flows.Keys, "flow"), CloseDetails, OpenFlow);
+                    r => _gestures.SetRecording(r), name => Navigation.NewId(name, model.Flows.Keys, "flow"), CloseDetails, OpenFlow, text => ShowNotice(text, 0, () => _ = UndoAsync()));
                 break;
             default:
                 ShowViewDetails(model, view);
@@ -1147,9 +1148,6 @@ internal sealed partial class ReaderView : Grid, IDisposable
     }
 
     private void ToggleShortcuts() => ShowShortcuts(_shortcuts is null);
-
-    /// <summary>Whether the focused pair communication overlay is open, for tests.</summary>
-    internal bool PairOverlayOpen => _pairOverlay is not null;
 
     /// <summary>Opens the focused pair communication overlay for two shapes in <paramref name="view"/>.</summary>
     internal void ShowPairOverlay(string view, string from, string to)

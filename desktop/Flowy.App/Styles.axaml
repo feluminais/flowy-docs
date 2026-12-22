@@ -34,6 +34,9 @@
           <SolidColorBrush x:Key="EdgeBrush" Color="#78716c" />
           <SolidColorBrush x:Key="BoxBrush" Color="#ffffff" />
           <SolidColorBrush x:Key="AccentBrush" Color="#2563eb" />
+          <SolidColorBrush x:Key="AccentInkBrush" Color="#1d4ed8" />
+          <SolidColorBrush x:Key="GlowBrush" Color="#402563eb" />
+          <SolidColorBrush x:Key="SelectionBrush" Color="#332563eb" />
           <SolidColorBrush x:Key="WarnBgBrush" Color="#fef3c7" />
           <SolidColorBrush x:Key="WarnFgBrush" Color="#78350f" />
           <SolidColorBrush x:Key="WarnBrush" Color="#d97706" />
@@ -106,6 +109,9 @@
           <SolidColorBrush x:Key="EdgeBrush" Color="#78716c" />
           <SolidColorBrush x:Key="BoxBrush" Color="#292524" />
           <SolidColorBrush x:Key="AccentBrush" Color="#60a5fa" />
+          <SolidColorBrush x:Key="AccentInkBrush" Color="#60a5fa" />
+          <SolidColorBrush x:Key="GlowBrush" Color="#4060a5fa" />
+          <SolidColorBrush x:Key="SelectionBrush" Color="#4460a5fa" />
           <SolidColorBrush x:Key="WarnBgBrush" Color="#451a03" />
           <SolidColorBrush x:Key="WarnFgBrush" Color="#fde68a" />
           <SolidColorBrush x:Key="WarnBrush" Color="#f59e0b" />
@@ -170,9 +176,14 @@
   </Style>
   <Style Selector="SelectableTextBlock">
     <Setter Property="Foreground" Value="{DynamicResource FgBrush}" />
+    <Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}" />
     <Setter Property="IsTabStop" Value="False" />
     <!-- With no background a press only lands on the drawn letters, so a drag that starts between them selects nothing. -->
     <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="TextBox">
+    <Setter Property="SelectionBrush" Value="{DynamicResource SelectionBrush}" />
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource FgBrush}" />
   </Style>
   <Style Selector="TextBlock.muted">
     <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
@@ -271,11 +282,11 @@
   <Style Selector="Button.tool:pressed /template/ ContentPresenter, Button.tool.pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentTintBrush}" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
   </Style>
-  <Style Selector="Button.tool:pressed Path.btnicon, Button.tool.pressed Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Button.tool:pressed Path.btnicon, Button.tool.pressed Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource AccentInkBrush}" /></Style>
   <Style Selector="Button.tool:pressed TextBlock.btntext, Button.tool.pressed TextBlock.btntext">
-    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Button.tool:disabled"><Setter Property="Opacity" Value="0.4" /></Style>
@@ -285,6 +296,8 @@
   </Style>
   <Style Selector="Button.tool.primary">
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource BgBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
   <Style Selector="Button.tool.primary Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource BgBrush}" /></Style>
   <Style Selector="Button.tool.primary TextBlock.btntext">
@@ -294,10 +307,12 @@
   <Style Selector="Button.tool.primary /template/ ContentPresenter, Button.tool.primary:pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource BgBrush}" />
   </Style>
   <Style Selector="Button.tool.primary:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource BgBrush}" />
     <Setter Property="Opacity" Value="0.88" />
   </Style>
   <Style Selector="Button.tool.primary:pointerover Path.btnicon, Button.tool.primary:pressed Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource BgBrush}" /></Style>
@@ -314,6 +329,14 @@
     <Setter Property="CornerRadius" Value="8" />
     <Setter Property="Padding" Value="11,6" />
     <Setter Property="MinHeight" Value="34" />
+  </Style>
+  <Style Selector="ComboBoxItem">
+    <Setter Property="Margin" Value="4,1" />
+    <Setter Property="CornerRadius" Value="5" />
+  </Style>
+  <Style Selector="MenuItem > Popup MenuItem, ContextMenu MenuItem">
+    <Setter Property="Margin" Value="4,1" />
+    <Setter Property="CornerRadius" Value="5" />
   </Style>
   <!-- The pickers on the bar are flat too: the words and a chevron, lit when pointed at. -->
   <Style Selector="ComboBox.flat">
@@ -727,7 +750,7 @@
     <Setter Property="Background" Value="{DynamicResource BgBrush}" />
   </Style>
   <Style Selector="TextBlock.noteconfirm"><Setter Property="FontSize" Value="12.5" /></Style>
-  <Style Selector="TextBlock.noteconfirm.warn"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+  <Style Selector="TextBlock.noteconfirm.warn"><Setter Property="Foreground" Value="{DynamicResource WarnFgBrush}" /></Style>
 
   <!-- The side panel and what's in it. -->
   <Style Selector=":is(Border).panel">
@@ -767,7 +790,7 @@
   <Style Selector="Button.disclosure.payload"><Setter Property="Foreground" Value="{DynamicResource FgBrush}" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
   <Style Selector="Path.payloadicon"><Setter Property="Stroke" Value="{DynamicResource MutedBrush}" /></Style>
   <!-- A refused payload delete says who still names it, next to the button. -->
-  <Style Selector="TextBlock.refused"><Setter Property="Foreground" Value="{DynamicResource WarnBrush}" /></Style>
+  <Style Selector="TextBlock.refused"><Setter Property="Foreground" Value="{DynamicResource WarnFgBrush}" /></Style>
   <Style Selector="Button.link:pointerover /template/ ContentPresenter, Button.disclosure:pointerover /template/ ContentPresenter, Button.link:pressed /template/ ContentPresenter, Button.disclosure:pressed /template/ ContentPresenter">
     <Setter Property="Background" Value="Transparent" />
   </Style>
@@ -860,7 +883,7 @@
   </Style>
   <Style Selector="Button.flowrow:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
   <Style Selector="Button.flowrow.current /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
-  <Style Selector="Button.flowrow.current TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Button.flowrow.current TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" /></Style>
   <Style Selector="Button.flowrow Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource MutedBrush}" /></Style>
   <!-- A short set of choices as rows in a panel (RowList.cs): rows like the Flows tab's. -->
   <Style Selector="ListBox.rowlist">
@@ -879,7 +902,7 @@
   </Style>
   <Style Selector="ListBox.rowlist ListBoxItem:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
   <Style Selector="ListBox.rowlist ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
-  <Style Selector="ListBox.rowlist ListBoxItem:selected TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="ListBox.rowlist ListBoxItem:selected TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" /></Style>
   <!-- A tag: a small word with the mark of a tag on a flow's row, and a small button in the filter bar and the flow's form, where a ring and a tint say it is on. -->
   <Style Selector="Path.tagmark"><Setter Property="Stroke" Value="{DynamicResource MutedBrush}" /></Style>
   <Style Selector="Button.tagchip">
@@ -895,8 +918,8 @@
   </Style>
   <Style Selector="Button.tagchip:pointerover /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>
   <Style Selector="Button.tagchip.on /template/ ContentPresenter"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
-  <Style Selector="Button.tagchip.on TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
-  <Style Selector="Button.tagchip.on Path.tagmark"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Button.tagchip.on TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" /></Style>
+  <Style Selector="Button.tagchip.on Path.tagmark"><Setter Property="Stroke" Value="{DynamicResource AccentInkBrush}" /></Style>
   <Style Selector="ListBox.treelist ListBoxItem:pointerover /template/ ContentPresenter, ListBox.treelist ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
   <!--
     Linked: the mark of a flow that is in a pair, and the foot of a list that shows one. A row's Compare button is quiet until it is pointed at; a mode that blocks it greys it out (its reason is
@@ -945,4 +968,29 @@
     <Setter Property="Padding" Value="0,8,0,0" />
   </Style>
   <Style Selector="Button.pick.partner Path.pickicon"><Setter Property="Stroke" Value="{DynamicResource MutedBrush}" /></Style>
+  <!-- Branch flow-paths context window (Flyout opened from the progress bar, rendered in a PopupRoot). -->
+  <Style Selector="FlyoutPresenter.lanelist">
+    <Setter Property="Background" Value="{DynamicResource BoxBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="MinWidth" Value="220" />
+    <Setter Property="MaxWidth" Value="340" />
+  </Style>
+  <Style Selector="Border.lanedot"><Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" /></Style>
+  <Style Selector="Border.lanedot.on"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Button.lanerow">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.lanerow:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
+  <Style Selector="Button.lanerow.on /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
+  <Style Selector="Button.lanerow.on TextBlock"><Setter Property="FontWeight" Value="SemiBold" /></Style>
 </Styles>

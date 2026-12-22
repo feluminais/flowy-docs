@@ -215,4 +215,26 @@ public class UserStateTests
         temp.Write("state.json", "{ \"openFilesWith\": \"\" }");
         Assert.Null(store.Load().OpenFilesWith);
     }
+
+    [Fact]
+    public void Player_speed_and_folded_state_are_remembered_and_bad_values_fall_back_to_defaults()
+    {
+        using var temp = new TempDir();
+        var store = new UserStateStore(Path.Combine(temp.Dir, "state.json"));
+        Assert.Equal(1, UserState.Default.Speed);
+        Assert.False(UserState.Default.PlayerFolded);
+
+        Assert.Null(UserState.Default.PlayerHeight);
+        store.Save(UserState.Default with { Speed = 2, PlayerFolded = true, PlayerHeight = 340 });
+        var loaded = store.Load();
+        Assert.Equal(2, loaded.Speed);
+        Assert.True(loaded.PlayerFolded);
+        Assert.Equal(340, loaded.PlayerHeight);
+
+        temp.Write("state.json", "{ \"speed\": 99, \"playerFolded\": \"yes\", \"playerHeight\": -5 }");
+        var bad = store.Load();
+        Assert.Equal(1, bad.Speed);
+        Assert.False(bad.PlayerFolded);
+        Assert.Null(bad.PlayerHeight);
+    }
 }

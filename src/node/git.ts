@@ -18,7 +18,8 @@ export function codeBaseFrom(remote: string, branch: string, prefix: string): st
   return `https://${host}/${repo}/${host === 'gitlab.com' ? '-/' : ''}tree/${encodePath(branch)}/${encodePath(prefix)}`
 }
 
-// Known limit: worked out once per folder per process, so a branch switch or a new origin shows after a restart; drop the cache if that bites.
+// Known limit: worked out once per folder per process (capped at 64, matching desktop CodeLinks), so a branch switch or a new origin shows after a restart.
+const MAX_BASES = 64
 const bases = new Map<string, Promise<string | undefined>>()
 
 /** Where `code` paths under `root` link to, or undefined when git or the remote can't say. */
@@ -34,6 +35,7 @@ export function codeBase(root: string): Promise<string | undefined> {
         return undefined // not a repo, no origin, or no git
       }
     })()
+    if (bases.size >= MAX_BASES) bases.delete(bases.keys().next().value!)
     bases.set(root, base)
   }
   return base

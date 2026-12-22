@@ -35,7 +35,7 @@ public static class LinkOpening
     public static readonly IReadOnlySet<string> DocumentTypes =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".md", ".markdown", ".txt", ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp" };
 
-    private static readonly StringComparison PathComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    private static StringComparison PathComparison => FolderContainment.Comparison;
 
     /// <param name="url">The link's <c>url</c>: a web address or a path in the repo.</param>
     /// <param name="repoRoot">The folder that holds <c>flowy/</c>.</param>
@@ -45,11 +45,14 @@ public static class LinkOpening
         if (Checks.IsWebAddress(url)) return WebAddress.IsSafe(url) ? new(LinkKind.Web, url) : new(LinkKind.Refused, url);
         var real = Locate(repoRoot, url);
         if (real is null) return new(LinkKind.Refused, url);
-        if (Directory.Exists(real)) return new(LinkKind.Folder, real);
+        if (Directory.Exists(real)) return new(FolderKind(real, OperatingSystem.IsMacOS()), real);
         if (customApp is not null && File.Exists(customApp)) return new(LinkKind.CustomApp, real, customApp);
         // The type is the real file's, so a link called notes.md that points at a script is a script.
         return DocumentTypes.Contains(Path.GetExtension(real)) ? new(LinkKind.DefaultApp, real) : new(LinkKind.ShowInFolder, real);
     }
+
+    /// <summary>What a click on a folder does. On a Mac a folder with an extension can be a program or an installer (.app, .pkg), which opening would start, so it is shown in its folder.</summary>
+    internal static LinkKind FolderKind(string path, bool mac) => mac && Path.HasExtension(path) ? LinkKind.ShowInFolder : LinkKind.Folder;
 
     /// <summary>
     /// The real path of a repo path: each folder and link on the way followed, so a junction in the middle counts as much as the last part.
@@ -60,7 +63,8 @@ public static class LinkOpening
     public static string? Locate(string repoRoot, string repoPath)
     {
         if (!Checks.IsRepoPath(repoPath)) return null;
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repoRoot));
+        if (FolderContainment.RealPath(repoRoot) is not { } resolvedRoot) return null;
+        var root = Path.TrimEndingDirectorySeparator(resolvedRoot);
         var current = root;
         foreach (var part in repoPath.TrimEnd('/').Split('/'))
         {
@@ -71,7 +75,8 @@ public static class LinkOpening
             {
                 var target = info.ResolveLinkTarget(returnFinalTarget: true);
                 if (target is null || !target.Exists) return null;
-                next = Path.TrimEndingDirectorySeparator(target.FullName);
+                if (FolderContainment.RealPath(target.FullName) is not { } resolvedTarget) return null;
+                next = Path.TrimEndingDirectorySeparator(resolvedTarget);
             }
             if (!IsInside(root, next)) return null;
             current = next;

@@ -445,3 +445,36 @@ test('a step stored with the old source name "claude" reads as "ai"', async t =>
   await writeFile(join(root, 'steps', stepId(new Date(old.time), 'aaaaaa') + '.json'), JSON.stringify(old))
   assert.deepEqual((await openStore(root).steps()).map(s => [s.label, s.source]), [['Claude: put_object shop', 'ai']])
 })
+
+test('a file that grew past the size limit is not told as removed, and a restore puts the version before back and keeps the big one', async t => {
+  const { dir, history, put } = await setup(t)
+  await put('model.yaml', 'objects: {}\n')
+  await history.ensureCurrent('open')
+  const big = `about: ${'x'.repeat(5 * 1024 * 1024)}\n`
+  await put('model.yaml', big)
+  await put('flows/a.yaml', 'name: A\n')
+  await history.ensureCurrent('watch')
+  const [newest, first] = await history.list()
+  assert.deepEqual(newest.changed, ['flows/a.yaml'])
+  assert.deepEqual((await history.now()).versions, { 'flows/a.yaml': hashText('name: A\n') })
+
+  const result = await history.restore(first.id, { 'flows/a.yaml': hashText('name: A\n') }, 'Restored')
+  assert.ok(result.ok, JSON.stringify(result))
+  assert.equal(await readFile(join(dir, 'model.yaml'), 'utf8'), 'objects: {}\n')
+  const before = await history.read(result.before!)
+  assert.deepEqual(before!.files['model.yaml'], { text: big })
+})
+
+test('restore refuses when a file seen under the size limit has grown past it since', async t => {
+  const { dir, history, put } = await setup(t)
+  await put('model.yaml', 'a: 1\n')
+  await history.ensureCurrent('open')
+  await put('model.yaml', 'a: 2\n')
+  await history.ensureCurrent('watch')
+  const first = (await history.list())[1]
+  const big = 'x'.repeat(5 * 1024 * 1024 + 1)
+  await put('model.yaml', big)
+  const result = await history.restore(first.id, { 'model.yaml': hashText('a: 2\n') }, 'Restored')
+  assert.ok(!result.ok && result.kind === 'conflict')
+  assert.equal(await readFile(join(dir, 'model.yaml'), 'utf8'), big)
+})

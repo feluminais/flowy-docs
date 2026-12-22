@@ -1,7 +1,7 @@
 import type { Model } from '../core/model.ts'
 import { changedFiles, changedLayout, parseFile } from '../core/modelfiles.ts'
 import { OpError, refuseNewProblems } from '../core/ops.ts'
-import { blockedBy, loadDir, loadRuns, missingPaths, saveFiles, VersionConflict } from './files.ts'
+import { blockedBy, loadDir, loadRuns, missingPaths, refuseTooBig, saveFiles, VersionConflict } from './files.ts'
 import type { Loaded } from './files.ts'
 import type { History } from './history.ts'
 
@@ -34,6 +34,7 @@ export function firstUnreadable(changes: readonly (readonly [rel: string, text: 
   for (const [rel, text] of changes) {
     if (text === null) continue
     try {
+      refuseTooBig(rel, text)
       parseFile(rel, text)
     } catch (error) {
       return { rel, error }

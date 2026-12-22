@@ -19,8 +19,11 @@ node src/cli.ts check
 `check:layers` fails when `src/core` imports the server, the page or a Node built-in, or when files import each other in a circle. `check:unused` fails on a file or a
 dependency nothing uses.
 
+Most of `src/core` and part of `src/node` have a C# twin in `desktop/Flowy.Core` that the desktop app runs. A change to one needs the same change in the other, then
+`node desktop/fixtures/generate.ts` to write what both have to answer. [Maintaining](docs/maintaining.md) says how the two are compared.
+
 The same checks run on every pull request (`.github/workflows/ci.yml`): the tests on Windows and Linux, the layer and unused-code checks, an audit of the workflows,
-`dotnet test desktop` on both systems, and a browser run (`npm run test:browser`, needs `npx playwright install chromium` once) that opens the built page over the demo
+`dotnet test desktop` on both systems (locally, run `dotnet test desktop --filter "Weight!=Heavy"` for the fast suite; the unfiltered run loads the full demo and takes several minutes), and a browser run (`npm run test:browser`, needs `npx playwright install chromium` once) that opens the built page over the demo
 in light and dark and checks it draws, reports no error, fits its window, prints no shape or label over another, and has no serious accessibility problem. Its report
 keeps a picture of every page.
 

@@ -3,7 +3,7 @@ namespace Flowy.Core;
 /// <summary>How an editor's command line takes a project, a file and a line, which decides what Open in does with it.</summary>
 public enum EditorFamily
 {
-    /// <summary>VS Code and its forks: <c>code &lt;project&gt; -g &lt;file&gt;:&lt;line&gt;</c>. A window that already has the project open takes the file.</summary>
+    /// <summary>VS Code and its forks: <c>code -g &lt;file&gt;:&lt;line&gt;</c>. Reuses a window that has the project open.</summary>
     VsCode,
     /// <summary>IntelliJ IDEA, Rider and the rest: <c>idea64 &lt;project&gt; --line &lt;n&gt; &lt;file&gt;</c>, to the window that has the project open.</summary>
     JetBrains,

@@ -19,6 +19,13 @@ internal static class FileText
     public static string TooBig(long bytes) =>
         $"is {(Math.Ceiling(bytes * 10.0 / 1024 / 1024) / 10).ToString("0.0", CultureInfo.InvariantCulture)} MB, more than the {MaxBytes / 1024 / 1024} MB Flowy reads";
 
+    /// <summary>Throws what reading <paramref name="text"/> back as <paramref name="rel"/> would, when it is over the size limit: a file the app writes is one it can read. The twin of refuseTooBig in src/node/files.ts.</summary>
+    public static void RefuseTooBig(string rel, string text)
+    {
+        var size = Encoding.UTF8.GetByteCount(text);
+        if (size > MaxBytes) throw new ParseError(rel, TooBig(size));
+    }
+
     /// <summary>
     /// The text of <paramref name="rel"/> in <paramref name="dir"/>, or null when it isn't there. It is read shared with an editor that is saving it, which
     /// <c>File.ReadAllBytes</c> would refuse. Throws <see cref="ParseError"/> for text that isn't UTF-8 or that a link sends outside the folder; any other failure to read (a folder

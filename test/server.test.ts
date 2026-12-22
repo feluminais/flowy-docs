@@ -175,6 +175,30 @@ test('/api/events says "changed" after a file changes, but not for temp files', 
   assert.equal(received, 'data: changed\n\n')
 })
 
+test('/api/events goes on after the model folder is deleted and made again', async t => {
+  const { dir, base, getState } = await setup(t)
+  await writeFile(join(dir, 'model.yaml'), 'objects:\n  old: { type: system, name: Old }\n')
+  const stop = new AbortController()
+  t.after(() => stop.abort())
+  const reader = (await fetch(`${base}/api/events`, { signal: stop.signal })).body!.pipeThrough(new TextDecoderStream()).getReader()
+  /** Reads events until the state is as wanted: how many come is up to the file system. */
+  const until = async (wanted: string[]) => {
+    for (;;) {
+      const state = await getState()
+      if ('model' in state && Object.keys(state.model.objects).join() === wanted.join()) return
+      await reader.read()
+    }
+  }
+  await until(['old'])
+  await rm(dir, { recursive: true })
+  await until([])
+  await mkdir(dir)
+  await writeFile(join(dir, 'model.yaml'), 'objects:\n  back: { type: system, name: Back }\n')
+  await until(['back'])
+  await writeFile(join(dir, 'model.yaml'), 'objects:\n  later: { type: system, name: Later }\n')
+  await until(['later'])
+})
+
 test('a body past the limit is refused and nothing is written', async t => {
   const { send, getState } = await setup(t)
   const res = await send('PUT', 'model.yaml', { version: null, data: { objects: { big: { type: 'actor', name: 'x'.repeat(MAX_BODY) } } } })

@@ -6,19 +6,13 @@ import { isMap } from './text.ts'
  * A sketch is a model of its own in `sketches/<id>/` of the model folder: the same files, read and written the same way. The model never reads
  * it, so a sketch can't change or break the model. It starts empty or as a copy of shapes of the model, and a copy stays as it was when the
  * model changes later.
- *
- * Sketches used to be called drafts and lived in `drafts/<id>/`. That folder is still read, and a sketch found there is a sketch like any other;
- * new ones are written to `sketches/`. When both folders hold an id, the one in `sketches/` is the sketch.
  */
 export const SKETCHES_FOLDER = 'sketches'
-
-/** The folder sketches had before the rename. Read, never written to. */
-export const LEGACY_DRAFTS_FOLDER = 'drafts'
 
 /** One sketch as a list of them shows it: its folder name and the `name:` of its model.yaml (the id when it has none). */
 export type SketchInfo = { id: string; name: string }
 
-/** The folder new sketch `id` is written to, from the model folder. */
+/** The folder of sketch `id`, from the model folder. */
 export const sketchFolder = (id: string): string => `${SKETCHES_FOLDER}/${id}`
 
 /** What a sketch id may be: the same as a shape's or a flow's, since it is a folder name. */
@@ -27,9 +21,9 @@ export const isSketchId = (id: unknown): id is string => typeof id === 'string' 
 /** The served model id of sketch `id` of the model served as `model` (`""` for the one model of --dir). */
 export const sketchModelId = (model: string, id: string): string => (model === '' ? sketchFolder(id) : `${model}/${sketchFolder(id)}`)
 
-/** The model id and sketch id a served model id names, when it names a sketch: `<model>/sketches/<id>`, or `sketches/<id>` of the first model. The old `drafts/<id>` forms name the same sketches. */
+/** The model id and sketch id a served model id names, when it names a sketch: `<model>/sketches/<id>`, or `sketches/<id>` of the first model. */
 export function splitSketchModelId(served: string): { model: string; id: string } | undefined {
-  const m = /^(?:(.*)\/)?(?:sketches|drafts)\/([^/]+)$/.exec(served)
+  const m = /^(?:(.*)\/)?sketches\/([^/]+)$/.exec(served)
   return m && isSketchId(m[2]) ? { model: m[1] ?? '', id: m[2] } : undefined
 }
 

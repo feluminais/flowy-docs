@@ -42,6 +42,8 @@ internal sealed partial class ReaderView
 
         public Task<bool> RunAsync(Func<EditDoc, EditDoc> op) => r.RunAsync(op);
 
+        public Task UndoAsync() => r.UndoAsync();
+
         public void TakeFocus() => r.Focus();
 
         public void RevealAll(IEnumerable<string> ids) => r._canvas.RevealAll(ids, r._panels.DetailsInset, r._panels.NavInset);

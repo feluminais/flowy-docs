@@ -57,7 +57,8 @@ public static class FolderLoader
         }
     }
 
-    private static readonly ConcurrentDictionary<(string Dir, string Rel), (string Text, object Parsed)> Parsed = new();
+    /// <summary>The last parse of each file with the hash of the text it came from, by folder. The folders are what is capped: a cap on files would drop each file of a bigger folder just before it is asked for again.</summary>
+    private static readonly BoundedCache<string, ConcurrentDictionary<string, (string Hash, object Value)>> Parsed = new(32);
 
     /// <summary>
     /// What <paramref name="parse"/> makes of a file, kept until the file's text changes: reading a folder again after one save then parses only the file that was saved, not all of them. What
@@ -65,11 +66,11 @@ public static class FolderLoader
     /// </summary>
     private static T ParsedOnce<T>(string dir, string rel, string text, Func<T> parse) where T : notnull
     {
-        var key = (Path.GetFullPath(dir), rel);
-        if (Parsed.TryGetValue(key, out var hit) && hit.Text == text) return (T)hit.Parsed;
-        var value = parse();
-        Parsed[key] = (text, value);
-        return value;
+        var files = Parsed.GetOrAdd(Path.GetFullPath(dir), _ => new());
+        var hash = FileStore.Hash(text);
+        if (files.TryGetValue(rel, out var hit) && hit.Hash == hash) return (T)hit.Value;
+        var made = parse();
+        return (T)files.AddOrUpdate(rel, (hash, made), (_, now) => now.Hash == hash ? now : (hash, made)).Value; // two reads at once share the one that was kept
     }
 
     /// <summary>The folder that holds <paramref name="dir"/>: <c>code</c> paths are relative to it. For a sketch it is the one that holds the sketch's model folder (see <see cref="Sketches.RepoOf"/>).</summary>

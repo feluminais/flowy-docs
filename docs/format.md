@@ -13,7 +13,7 @@ A model is a folder, `flowy/` by default, next to the code it describes.
 | `failures/<id>.yaml` | One failure analysis | You, an AI, the canvas |
 | `perf/<id>.yaml` | One load-test run | A tool |
 | `layout.yaml` | Where shapes were dragged | The canvas, never by hand |
-| `sketches/<id>/` | A model of its own with the same files, which the model never reads. `drafts/<id>/` is read too | You, an AI, the canvas |
+| `sketches/<id>/` | A model of its own with the same files, which the model never reads | You, an AI, the canvas |
 
 - **Ids.** An `<id>`, or the id of an object, group, payload or mode: lowercase letters, digits and dashes, not starting with a dash. `root` and the Windows device names (`con`, `nul`, `aux`, `prn`, `com1` to `com9`, `lpt1` to `lpt9`) are taken. A file name that ends in `.yml` is ignored, and `flowy check` says so.
 - **Flow folders.** A flow's id is its file name alone, so no two flows share one whatever their folders, and a flow moved to another folder keeps it. A folder name has at most 64 characters, can't hold `\ / : * ? " < > | # %`, can't be a Windows device name, and can't end in a dot or a space. One that starts with a dot is left alone. Folders nest six deep at most. `flowy check` lists a folder it skips and a name two files share.

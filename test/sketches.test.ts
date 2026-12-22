@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import type { TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -11,7 +11,7 @@ import { newSketch, sketchModelId, splitSketchModelId } from '../src/core/sketch
 import { emptyModel } from '../src/core/model.ts'
 import type { Model } from '../src/core/model.ts'
 import type { State } from '../src/core/state.ts'
-import { hasSketch, listSketches, modelOfSketch, repoOf, sketchDir, sketchFolderIn } from '../src/node/sketches.ts'
+import { hasSketch, listSketches, modelOfSketch, repoOf, sketchDir } from '../src/node/sketches.ts'
 import { createSketch, deleteSketch } from '../src/node/sketchwrites.ts'
 import { loadDir, loadReport, loadState } from '../src/node/files.ts'
 import { createMcpServer } from '../src/node/mcp.ts'
@@ -181,137 +181,41 @@ test('mcp: a sketch that is not there is refused, and delete_sketch removes one'
   assert.equal((await call('delete_sketch', { id: 'lan' })).error, true)
 })
 
-// Sketches used to be drafts in drafts/<id>/. That folder is still read, new sketches go to sketches/, and the old MCP names still work.
-
-/** Writes a sketch called `name` straight into `folder` of the model folder `dir`, the way an older Flowy left it. */
-async function writeSketch(dir: string, folder: 'sketches' | 'drafts', id: string, name: string) {
-  await mkdir(join(dir, folder, id), { recursive: true })
-  await writeFile(join(dir, folder, id, 'model.yaml'), `name: ${name}\nobjects:\n  nas:\n    type: system\n    name: NAS\n`)
-}
-
-test('the old drafts/ folder is read as sketches, and sketches/ wins when both hold an id', async t => {
+test('a sketches/ link pointing outside the model folder cannot read, create or delete sketches outside', async t => {
   const { root, dir } = await repo(t)
-  await writeSketch(dir, 'drafts', 'old', 'Old one')
-  await writeSketch(dir, 'drafts', 'both', 'In drafts')
-  await writeSketch(dir, 'sketches', 'both', 'In sketches')
-  await writeSketch(dir, 'sketches', 'new', 'New one')
-  assert.deepEqual(await listSketches(dir), [{ id: 'both', name: 'In sketches' }, { id: 'new', name: 'New one' }, { id: 'old', name: 'Old one' }])
-  assert.equal(hasSketch(dir, 'old'), true)
-  assert.equal(hasSketch(dir, 'nope'), false)
-  assert.equal(sketchDir(dir, 'old'), join(dir, 'drafts', 'old'))
-  assert.equal(sketchDir(dir, 'both'), join(dir, 'sketches', 'both'))
-  assert.equal(sketchDir(dir, 'fresh'), join(dir, 'sketches', 'fresh')) // where a new one would go
-  assert.equal(sketchFolderIn(dir, 'old'), 'drafts/old')
-  assert.equal(sketchFolderIn(dir, 'new'), 'sketches/new')
-  assert.equal(modelOfSketch(join(dir, 'drafts', 'old')), dir)
-  assert.equal(repoOf(join(dir, 'drafts', 'old')), root)
-  const state = (await loadState(dir)) as Loaded
-  assert.deepEqual(state.sketches?.map(s => s.id), ['both', 'new', 'old'])
-  const old = (await loadState(join(dir, 'drafts', 'old'))) as Loaded
-  assert.deepEqual(old.sketch, { of: 'Home' })
-  assert.equal(old.sketches, undefined)
+  const outside = join(root, 'outside')
+  await mkdir(join(outside, 'secret'), { recursive: true })
+  await writeFile(join(outside, 'secret', 'model.yaml'), 'name: Secret\nobjects: {}\nconnections: []\n')
+  try {
+    await symlink(outside, join(dir, 'sketches'), 'junction')
+  } catch {
+    t.skip('cannot create directory symlink/junction in this environment')
+    return
+  }
+  assert.equal(hasSketch(dir, 'secret'), false)
+  assert.deepEqual(await listSketches(dir), [])
+  await assert.rejects(createSketch(dir, 'escape', newSketch(emptyModel(), { name: 'Escape' })), /points outside the folder/)
+  assert.equal(existsSync(join(outside, 'escape')), false)
+  await assert.rejects(deleteSketch(dir, 'secret'), /no sketch "secret"/)
+  assert.ok(existsSync(join(outside, 'secret', 'model.yaml')))
 })
 
-test('a served model id names a sketch as sketches/<id> or as the old drafts/<id>', () => {
-  assert.deepEqual(splitSketchModelId('drafts/lan'), { model: '', id: 'lan' })
-  assert.deepEqual(splitSketchModelId('flowy/drafts/lan'), { model: 'flowy', id: 'lan' })
-  assert.deepEqual(splitSketchModelId('a/b/drafts/lan'), { model: 'a/b', id: 'lan' })
-  assert.equal(splitSketchModelId('flowy/drafts/Bad Name'), undefined)
-  assert.equal(sketchModelId('flowy', 'lan'), 'flowy/sketches/lan') // the old form is read, never made
-})
-
-test('creating a sketch writes sketches/, refuses an id the old drafts/ holds, and deleting removes every copy', async t => {
-  const { dir } = await repo(t)
-  await writeSketch(dir, 'drafts', 'old', 'Old one')
-  await assert.rejects(createSketch(dir, 'old', newSketch(emptyModel(), { name: 'Again' })), /sketch "old" already/)
-  await createSketch(dir, 'fresh', newSketch(emptyModel(), { name: 'Fresh' }))
-  assert.ok(existsSync(join(dir, 'sketches', 'fresh', 'model.yaml')))
-  assert.equal(existsSync(join(dir, 'drafts', 'fresh')), false)
-  await writeSketch(dir, 'sketches', 'old', 'Shadow') // the same id in both folders
-  await deleteSketch(dir, 'old')
-  assert.equal(existsSync(join(dir, 'sketches', 'old')), false)
-  assert.equal(existsSync(join(dir, 'drafts', 'old')), false)
-  assert.equal(hasSketch(dir, 'old'), false)
-  await assert.rejects(deleteSketch(dir, 'old'), /no sketch "old"/)
-})
-
-test('the server opens a sketch kept in drafts/ by either id, and POST /api/drafts still makes a sketch in sketches/', async t => {
+test('the server stops serving a sketch after it is deleted on disk and refuses to recreate it', async t => {
   const { root, dir } = await repo(t)
-  await writeSketch(dir, 'drafts', 'old', 'Old one')
+  await createSketch(dir, 'temp', newSketch(emptyModel(), { name: 'Temp' }))
   const server = await startServer({ dir, ui: join(root, 'ui'), port: 0 })
   t.after(() => server.close())
   const base = `http://127.0.0.1:${server.port}`
-  for (const served of ['drafts%2Fold', 'sketches%2Fold']) {
-    const state = (await (await fetch(`${base}/api/state?model=${served}`)).json()) as Loaded
-    assert.equal(state.model.meta.name, 'Old one', served)
-    assert.deepEqual(state.sketch, { of: 'Home' })
-  }
-  const made = await fetch(`${base}/api/drafts`, { method: 'POST', headers: { 'X-Flowy': '1' }, body: JSON.stringify({ id: 'lan', name: 'LAN transfer' }) })
-  assert.equal(made.status, 201)
-  assert.deepEqual(await made.json(), { id: 'sketches/lan' })
-  assert.ok(existsSync(join(dir, 'sketches', 'lan', 'model.yaml')))
-  assert.equal(existsSync(join(dir, 'drafts', 'lan')), false)
-  assert.equal((await fetch(`${base}/api/drafts`, { method: 'POST', headers: { 'X-Flowy': '1' }, body: JSON.stringify({ id: 'old', name: 'Again' }) })).status, 409)
-  // A write to a sketch in drafts/ lands in that folder.
-  const old = (await (await fetch(`${base}/api/state?model=sketches%2Fold`)).json()) as Loaded
-  const res = await fetch(`${base}/api/file/model.yaml?model=sketches%2Fold`, {
+  const before = await fetch(`${base}/api/state?model=sketches%2Ftemp`)
+  assert.equal(before.status, 200)
+  const loaded = (await before.json()) as Loaded
+  await deleteSketch(dir, 'temp')
+  const after = await fetch(`${base}/api/state?model=sketches%2Ftemp`)
+  assert.equal(after.status, 404)
+  const put = await fetch(`${base}/api/file/model.yaml?model=sketches%2Ftemp`, {
     method: 'PUT', headers: { 'X-Flowy': '1' },
-    body: JSON.stringify({ version: old.versions['model.yaml'], data: { name: 'Old one', objects: { nas: { type: 'system', name: 'NAS 2' } }, connections: [] } }),
+    body: JSON.stringify({ version: loaded.versions['model.yaml'], data: { name: 'Back', objects: {}, connections: [] } }),
   })
-  assert.equal(res.status, 200)
-  assert.match(await readFile(join(dir, 'drafts', 'old', 'model.yaml'), 'utf8'), /NAS 2/)
-})
-
-test('mcp: the draft tools and the draft argument still work beside the sketch ones', async t => {
-  const { dir, call } = await mcp(t)
-  assert.deepEqual(JSON.parse((await call('get_sketches')).text), { sketches: [] })
-  const made = await call('new_draft', { id: 'wlan', name: 'WLAN transfer', copy: ['router'] })
-  assert.equal(made.error, false, made.text)
-  assert.match(made.text, /Made sketch wlan/)
-  assert.ok(existsSync(join(dir, 'sketches', 'wlan', 'model.yaml')))
-  assert.equal(existsSync(join(dir, 'drafts')), false)
-  // Either argument works on it, and they have to agree when both come.
-  assert.equal((await call('put_object', { draft: 'wlan', id: 'phone', type: 'app', in: 'house', name: 'Phone' })).error, false)
-  assert.equal((await call('put_object', { sketch: 'wlan', id: 'tablet', type: 'app', in: 'house', name: 'Tablet' })).error, false)
-  const both = await call('get_model', { sketch: 'wlan', draft: 'wlan' })
-  assert.deepEqual(Object.keys(JSON.parse(both.text).objects).sort(), ['house', 'phone', 'router', 'tablet'])
-  const clash = await call('get_model', { sketch: 'wlan', draft: 'other' })
-  assert.equal(clash.error, true)
-  assert.match(clash.text, /not both/)
-  const missing = await call('get_model', { draft: 'nope' })
-  assert.match(missing.text, /no sketch "nope"/)
-  // The old list answers under its old key, the new one under the new.
-  assert.deepEqual(JSON.parse((await call('get_drafts')).text), { drafts: [{ id: 'wlan', name: 'WLAN transfer' }] })
-  assert.deepEqual(JSON.parse((await call('get_sketches')).text), { sketches: [{ id: 'wlan', name: 'WLAN transfer' }] })
-  assert.equal((await call('delete_draft', { id: 'wlan' })).error, false)
-  assert.equal(existsSync(join(dir, 'sketches', 'wlan')), false)
-  assert.equal((await call('delete_draft', { id: 'wlan' })).error, true)
-})
-
-test('mcp: a sketch left in drafts/ is listed, worked on and deleted by the sketch tools', async t => {
-  const { dir, call } = await mcp(t)
-  await writeSketch(dir, 'drafts', 'old', 'Old one')
-  assert.deepEqual(JSON.parse((await call('get_sketches')).text), { sketches: [{ id: 'old', name: 'Old one' }] })
-  assert.equal((await call('put_object', { sketch: 'old', id: 'disk', type: 'store', in: 'nas', name: 'Disk' })).error, false)
-  assert.match(await readFile(join(dir, 'drafts', 'old', 'model.yaml'), 'utf8'), /Disk/)
-  assert.equal(existsSync(join(dir, 'sketches')), false) // nothing was made beside it
-  assert.equal((await call('delete_sketch', { id: 'old' })).error, false)
-  assert.equal(existsSync(join(dir, 'drafts', 'old')), false)
-})
-
-test('mcp: every sketch tool is listed with its deprecated draft name', async t => {
-  const { dir } = await repo(t)
-  const [serverSide, clientSide] = InMemoryTransport.createLinkedPair()
-  await createMcpServer(dir).connect(serverSide)
-  const client = new Client({ name: 'test', version: '0.0.0' })
-  await client.connect(clientSide)
-  t.after(() => client.close())
-  const byName = new Map((await client.listTools()).tools.map(tool => [tool.name, tool]))
-  for (const [now, old] of [['get_sketches', 'get_drafts'], ['new_sketch', 'new_draft'], ['delete_sketch', 'delete_draft']]) {
-    assert.ok(byName.has(now), now)
-    assert.match(byName.get(old)?.description ?? '', new RegExp(`^Deprecated, use ${now}`), old)
-  }
-  const arg = (name: string) => (byName.get('get_model')?.inputSchema.properties?.[name] ?? {}) as { description?: string }
-  assert.match(arg('sketch').description ?? '', /get_sketches/)
-  assert.match(arg('draft').description ?? '', /^Deprecated/)
+  assert.equal(put.status, 404)
+  assert.equal(existsSync(join(dir, 'sketches', 'temp')), false)
 })

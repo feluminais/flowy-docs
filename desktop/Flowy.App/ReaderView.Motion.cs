@@ -52,8 +52,26 @@ internal sealed partial class ReaderView
     /// <summary>Autoplay was turned on or off with its button or key: what the app remembers for the next window.</summary>
     public event Action<bool>? AutoplayPicked;
 
+    /// <summary>Playback speed was chosen with its button or key: what the app remembers across runs.</summary>
+    public event Action<double>? SpeedPicked;
+
+    /// <summary>The player step body was folded or unfolded: what the app remembers across runs.</summary>
+    public event Action<bool>? PlayerFoldedPicked;
+
+    /// <summary>The player was dragged to a height, or put back to its usual one (null): what the app remembers across runs.</summary>
+    public event Action<double?>? PlayerHeightPicked;
+
     /// <summary>Starts with Autoplay as it was left, before a flow plays.</summary>
     internal void RestoreAutoplay(bool on) => _playback.RestoreAuto(on);
+
+    /// <summary>Starts with playback speed as it was left, before a flow plays.</summary>
+    internal void RestoreSpeed(double speed) => _playback.RestoreSpeed(speed);
+
+    /// <summary>Starts with the player folded state as it was left.</summary>
+    internal void RestorePlayerFolded(bool folded) => PlayerCard.RestoreFolded(folded);
+
+    /// <summary>Starts with the player at the height it was left at.</summary>
+    internal void RestorePlayerHeight(double? height) => _player.RestoreHeight(height);
 
     /// <summary>Where the flow on show stands, for <see cref="Playback"/>: its stop and how many it has, or null when none plays.</summary>
     private (int Index, int Count)? PlayWhere() => PlayingFlow() is { } f ? (StopIndex(), StopsOf(f.Flow).Count) : null;

@@ -62,6 +62,9 @@ internal sealed class FailuresPanel : StackPanel
     /// <summary>The reader pressed Create on the empty panel: turn on edit mode, where an analysis can be made.</summary>
     public event Action? CreateClicked;
 
+    /// <summary>An analysis or failure mode was deleted: show an Undo notice with these words.</summary>
+    public event Action<string>? Deleted;
+
     // The forms, built once and updated in place, so a field being typed in keeps the focus while the model reloads round it.
     private NewAnalysisForm? _newForm;
     private AnalysisForm? _analysisForm;
@@ -88,8 +91,6 @@ internal sealed class FailuresPanel : StackPanel
     internal AddModeForm? AddFormNow => _addForm;
 
     internal NewAnalysisForm? NewFormNow => _newForm;
-
-    internal AnalysisForm? AnalysisFormNow => _analysisForm;
 
     internal IEnumerable<Button> Buttons => this.GetVisualDescendants().OfType<Button>();
 
@@ -243,7 +244,7 @@ internal sealed class FailuresPanel : StackPanel
     /// <summary>The analysis's own form (name, About, Scope, delete) and another analysis to make, each folded.</summary>
     private Control EditSection(FailuresShown s, EditRun run)
     {
-        if (_analysisForm is null || _analysisForm.Id != s.AnalysisId) _analysisForm = new AnalysisForm(s.AnalysisId!, run);
+        if (_analysisForm is null || _analysisForm.Id != s.AnalysisId) _analysisForm = new AnalysisForm(s.AnalysisId!, run, t => Deleted?.Invoke(t));
         _analysisForm.Update(s.Model);
         Detach(_analysisForm);
         return new StackPanel
@@ -302,7 +303,7 @@ internal sealed class FailuresPanel : StackPanel
     {
         if (_modeForm is null || _modeForm.Analysis != s.AnalysisId || _modeForm.Id != s.ModeId)
         {
-            _modeForm = new ModeForm(s.AnalysisId!, s.ModeId!, run);
+            _modeForm = new ModeForm(s.AnalysisId!, s.ModeId!, run, t => Deleted?.Invoke(t));
             _modeForm.FlowShown += (flow, step) => FlowShown?.Invoke(flow, step);
         }
         _modeForm.Update(s.Model, s.Runs);

@@ -1,3 +1,4 @@
+import { reducedMotion } from './reducedmotion.ts'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { CSSProperties, Ref } from 'react'
 import { ReactFlow, useReactFlow } from '@xyflow/react'
@@ -33,7 +34,6 @@ type Shown = { kind: string; id?: string; from?: string; to?: string; view?: str
 type Phase = 'out' | 'glide' | 'settled'
 type Swapping = { index: 0 | 1; prev?: 0 | 1; phase: Phase; run: number; cuts: number }
 
-const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 const classes = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
 /** Fits the camera to the incoming flow's shapes while they glide, taking as long as they do. A press during a swap fits again from where the view is. */

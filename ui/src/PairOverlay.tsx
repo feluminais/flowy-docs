@@ -40,7 +40,7 @@ export function PairOverlay({ model, view, from, to, onClose }: { model: Model; 
   const card = useRef<HTMLDivElement>(null)
   const closeBtn = useRef<HTMLButtonElement>(null)
   useFocusBack()
-  useEffect(() => { closeBtn.current?.focus() }, [])
+  useEffect(() => { closeBtn.current?.focus({ preventScroll: true }) }, [])
 
   const lines = connectionsOf(model, view, from, to)
   const ahead = lines.filter(l => !l.back)

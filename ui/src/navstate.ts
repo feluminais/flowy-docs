@@ -10,6 +10,9 @@ export type NavTab = 'flows' | 'explorer' | 'yaml' | 'performance' | 'failures'
 export const openTab = (tab: NavTab | undefined, shows: { performance?: boolean }): NavTab | undefined =>
   (tab === 'performance' && shows.performance === false) ? undefined : tab
 
+/** What narrows the Flows list: the text searched for, the folders closed and the tags picked. */
+export type FlowsView = { query: string; closed: ReadonlySet<string>; picked: readonly string[] }
+
 /** The tab that comes back with the page. Performance and Failures do not: the address says which run, analysis and mode were open, and brings the tab back with them. */
 export const rememberedTab = (tab: NavTab | undefined): NavTab | undefined => (tab === 'failures' || tab === 'performance' ? undefined : tab)
 

@@ -55,6 +55,12 @@ internal sealed class DocTab : IDisposable
         Reader.ShowChanges = shell.State.ShowChanges;
         Reader.RestoreAutoplay(shell.State.Autoplay);
         Reader.AutoplayPicked += shell.RememberAutoplay;
+        Reader.RestoreSpeed(shell.State.Speed);
+        Reader.SpeedPicked += shell.RememberSpeed;
+        Reader.RestorePlayerFolded(shell.State.PlayerFolded);
+        Reader.PlayerFoldedPicked += shell.RememberPlayerFolded;
+        Reader.RestorePlayerHeight(shell.State.PlayerHeight);
+        Reader.PlayerHeightPicked += shell.RememberPlayerHeight;
         Reader.ModelPicked += picked => shell.Show(picked, null, TopLevel.GetTopLevel(Reader) as MainWindow);
         Reader.NavigatorChanged += navigator => shell.RememberNavigator(Dir, navigator);
         Reader.CustomApp = () => shell.State.OpenFilesWith;

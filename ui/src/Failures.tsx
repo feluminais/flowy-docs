@@ -50,6 +50,8 @@ export type FailuresProps = {
   run: Edit
   /** Where the folder can be edited: turns edit mode on, where the first analysis is made. */
   onCreate?: () => void
+  /** Announces a destructive delete so the Undo notice appears beside it. */
+  announce?: (text: string) => void
 }
 
 /** Where a new mode starts: the shape picked, or the line picked when it is a connection of the model (a merged line may not be). */
@@ -141,7 +143,7 @@ export function FailuresBody(p: FailuresProps) {
       {ids.length > 1
         ? <RowList label="Analysis" value={analysisId} rows={ids.map(id => ({ id, name: model.failures[id].name || id }))} onPick={p.onAnalysis} />
         : <h2>{analysis.name || analysisId}</h2>}
-      {p.editing && analysisId !== undefined && <AnalysisForm model={model} id={analysisId} run={p.run} />}
+      {p.editing && analysisId !== undefined && <AnalysisForm model={model} id={analysisId} run={p.run} onDelete={p.announce} />}
       {p.editing && <details className="about"><summary>New analysis</summary><NewAnalysis model={model} run={p.run} onMade={p.onAnalysis} /></details>}
       {!p.editing && analysis.about && (analysis.about.length > ABOUT_FOLDS_OVER
         ? <details className="about"><summary><ChevronRight size={14} />About</summary><p>{analysis.about}</p></details>
@@ -169,7 +171,7 @@ export function FailuresBody(p: FailuresProps) {
       {mode && p.editing && analysisId !== undefined && modeId !== undefined && (
         <div className="failcard" ref={card}>
           <Section icon={Alert} title={partName(model, mode)} />
-          <ModeForm model={model} analysisId={analysisId} modeId={modeId} runs={p.runs} run={p.run} />
+          <ModeForm model={model} analysisId={analysisId} modeId={modeId} runs={p.runs} run={p.run} onDelete={p.announce} />
           <div className="perf-buttons">
             {flowShown && mode.flow !== undefined && <button aria-label={showIt} title={showIt} onClick={() => p.onShowFlow(mode.flow!, mode.step === undefined ? undefined : Number(mode.step))}><Route size={16} />Show it</button>}
           </div>

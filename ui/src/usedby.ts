@@ -1,3 +1,4 @@
+import { plural } from '../../src/core/text.ts'
 import { dependents, needsDecision } from '../../src/core/dependents.ts'
 import type { Action, Dependent, Target } from '../../src/core/dependents.ts'
 import { getObject } from '../../src/core/model.ts'
@@ -128,15 +129,13 @@ export function rowText(model: Model, row: Dependent): { title: string; where: s
   }
 }
 
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-
 /** What went along with the targets, in a few words: "2 lines, 1 state". Empty when nothing did. */
 export function alongText(along: Dependent[]): string {
   const n = (kinds: Dependent['kind'][]) => along.filter(r => kinds.includes(r.kind)).length
   return [
-    n(['line']) && count(n(['line']), 'line'),
-    n(['start', 'stepState']) && count(n(['start', 'stepState']), 'state'),
-    n(['affects']) && count(n(['affects']), 'affected shape'),
+    n(['line']) && plural(n(['line']), 'line'),
+    n(['start', 'stepState']) && plural(n(['start', 'stepState']), 'state'),
+    n(['affects']) && plural(n(['affects']), 'affected shape'),
   ].filter(Boolean).join(', ')
 }
 
@@ -146,13 +145,13 @@ export function doneText(model: Model, plan: Plan, choices: Choices, targets: Ta
   const what = shapes.length === 1 ? nameOf(model, shapes[0]) : shapes.length > 1 ? `${shapes.length} shapes` : 'the line'
   const by = (action: Action) => plan.asks.filter(r => choices[r.key]?.action === action).length
   const parts = [
-    by('removeStep') && `${count(by('removeStep'), 'step')} removed`,
-    by('reroute') && `${count(by('reroute'), 'step')} rerouted`,
-    plan.flows.size && `${count(plan.flows.size, 'flow')} deleted`,
-    by('removeMode') && `${count(by('removeMode'), 'mode')} removed`,
-    by('repoint') && `${count(by('repoint'), 'mode')} repointed`,
-    by('changeView') && `${count(by('changeView'), 'flow')} moved`,
-    by('moveOut') && `${count(by('moveOut'), 'shape')} moved out`,
+    by('removeStep') && `${plural(by('removeStep'), 'step')} removed`,
+    by('reroute') && `${plural(by('reroute'), 'step')} rerouted`,
+    plan.flows.size && `${plural(plan.flows.size, 'flow')} deleted`,
+    by('removeMode') && `${plural(by('removeMode'), 'mode')} removed`,
+    by('repoint') && `${plural(by('repoint'), 'mode')} repointed`,
+    by('changeView') && `${plural(by('changeView'), 'flow')} moved`,
+    by('moveOut') && `${plural(by('moveOut'), 'shape')} moved out`,
   ].filter(Boolean)
   const along = alongText(plan.along)
   return [`Deleted ${what}.`, parts.length ? `${parts.join(', ')}.`.replace(/^./, c => c.toUpperCase()) : '', along ? `Went with it: ${along}.` : ''].filter(Boolean).join(' ')

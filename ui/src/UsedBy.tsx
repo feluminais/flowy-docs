@@ -80,10 +80,10 @@ export function UsedBy({ model, targets, run, onFlag, onDone, onCancel }: {
   const going = plan.targets.flatMap(t => ('object' in t ? [t.object] : []))
   const reason = plan.open.length === 0 ? undefined : `Choose for ${plan.open.length} more`
 
-  // Focus is taken a moment after the button that opened this goes: a click's own focus change would otherwise take it back.
+  // Focus is taken on the next animation frame after the opener click settles so the click does not steal focus back.
   useEffect(() => {
-    const t = setTimeout(() => root.current?.focus(), 50)
-    return () => clearTimeout(t)
+    const frame = requestAnimationFrame(() => root.current?.focus({ preventScroll: true }))
+    return () => cancelAnimationFrame(frame)
   }, [])
   const activeRow = rows.find(r => r.key === active)
   useEffect(() => {
@@ -93,7 +93,7 @@ export function UsedBy({ model, targets, run, onFlag, onDone, onCancel }: {
 
   // When a list of shapes closes, its field goes with it: the keys of the panel are wanted again.
   useEffect(() => {
-    if (picking === undefined) root.current?.focus()
+    if (picking === undefined) root.current?.focus({ preventScroll: true })
   }, [picking])
   const choose = (row: Dependent, choice: Choice) => setChoices(c => ({ ...c, [row.key]: choice }))
   const pick = (row: Dependent, action: Action) => {

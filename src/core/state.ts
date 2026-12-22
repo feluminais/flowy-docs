@@ -32,7 +32,7 @@ export type State =
     failureProblems?: Problem[]
     /** The files as text, for the YAML tab of an exported page. Only an export carries it: a server answers for them in /api/yaml. */
     yaml?: YamlNow
-    /** The sketches in this model folder's sketches/ (and the old drafts/), by id. Left out when it has none, and in a sketch. */
+    /** The sketches in this model folder's sketches/, by id. Left out when it has none, and in a sketch. */
     sketches?: SketchInfo[]
     /** Set when this folder is a sketch: `of` is the name of the model it belongs to ("" when the model has none). */
     sketch?: { of: string }

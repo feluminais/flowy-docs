@@ -1,3 +1,4 @@
+import { reducedMotion } from './reducedmotion.ts'
 import { useContext, useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { useInternalNode, ViewportPortal } from '@xyflow/react'
@@ -34,7 +35,6 @@ const BAR_HALF = 22
 const CLOCK_HALF = 24
 const POP_HALF = 40
 
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 /** The drawn tile of a box on the canvas, which a gulp squashes. Looked for in this canvas: two flows side by side can hold a box of the same name. */
 const tile = (id: string, canvas: ParentNode) => canvas.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"] .box`)
 

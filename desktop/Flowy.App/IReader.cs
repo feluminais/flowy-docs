@@ -42,6 +42,8 @@ internal interface IReader
 
     Task<bool> RunAsync(Func<EditDoc, EditDoc> op);
 
+    Task UndoAsync();
+
     /// <summary>Gives the keyboard back to the reader, so its keys work.</summary>
     void TakeFocus();
 

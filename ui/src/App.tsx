@@ -1,3 +1,4 @@
+import { reducedMotion } from './reducedmotion.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 import { ReactFlow } from '@xyflow/react'
@@ -153,7 +154,7 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
   useEffect(() => {
     if (live && !vscode) void fetchModels().then(setModels)
   }, [live])
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches // no ramp and no traffic: the colours, thickness, badges and numbers say it all
+  const still = reducedMotion() // no ramp and no traffic: the colours, thickness, badges and numbers say it all
   // The run the Performance panel (a tab on the left) shows and where along it (see usePerfRun.ts).
   const perfRun = usePerfRun({ runs, named: () => readHash(location.hash).perf, still })
   const { runKey, loadTest, activeDial, here, ramping, scrubbing } = perfRun
@@ -190,7 +191,7 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
   const part: Part | undefined = side?.kind === 'object' ? { box: side.id } : side?.kind === 'line' ? { line: [side.from, side.to] } : undefined
   const drawing = side?.kind === 'add' || side?.kind === 'flow' // Add and a flow being recorded are drawn on the canvas: a faded one would hide what they make
   const panels = usePanels({ model, view, selectedBox })
-  const { nav, setTab, leave, openPerf, openFailures, toggleTab, closeFailures, details, setDetails, navWidth, setNavWidth, detailsWidth, setDetailsWidth, expanded, toggleOpen } = panels
+  const { nav, setTab, leave, openPerf, openFailures, toggleTab, closeFailures, details, setDetails, navWidth, setNavWidth, detailsWidth, setDetailsWidth, expanded, toggleOpen, flowsView, setFlowsView, treeFilter, setTreeFilter } = panels
   const failuresOpen = nav === 'failures' // a tab of the navigator on the left, with Explorer, Flows and YAML
   const { setAnalysisId, setModeId, setFilter, filter, analysisKey, analysis, mode, modeId, failMarks, lineMarks, lit, rows, litClass, selectMode } = useFailuresView({ model, view, open: failuresOpen, part, drawing, go: id => go(id) })
   const totals = useMemo(() => outline(model, { expanded: new Set(), editing }).totals, [model, editing])
@@ -505,13 +506,13 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
           )}
           {nav === 'flows' && (
             <NavPanel tabs={<NavTitle title="Flows" />} onClose={() => setTab(undefined)}>
-              <FlowsTab model={model} editing={editing} canEdit={live && !readOnly} current={recording?.id || (flow ? playing?.flow : undefined)} compare={rowCompare} onOpen={f => openFlow(f.id)} onMove={editing && live && !readOnly ? (id, folder) => void run(m => moveFlow(m, id, folder)) : undefined} />
+              <FlowsTab model={model} editing={editing} canEdit={live && !readOnly} current={recording?.id || (flow ? playing?.flow : undefined)} compare={rowCompare} view={flowsView} onView={setFlowsView} onOpen={f => openFlow(f.id)} onMove={editing && live && !readOnly ? (id, folder) => void run(m => moveFlow(m, id, folder)) : undefined} />
               {rowPicker}
             </NavPanel>
           )}
           {nav === 'explorer' && (
             <NavPanel tabs={<NavTitle title="Explorer" />} onClose={() => setTab(undefined)}>
-              <Explorer model={model} problems={problems} editing={editing} expanded={expanded} onToggle={toggleOpen} here={view} selected={selectedBox}
+              <Explorer model={model} problems={problems} editing={editing} expanded={expanded} onToggle={toggleOpen} filter={treeFilter} onFilter={setTreeFilter} here={view} selected={selectedBox}
                 playing={flow ? playing?.flow : undefined} onPick={pickRow} onOpen={openRow} compare={rowCompare} />
               {live && !vscode && sketchOf === undefined && <SketchesList sketches={sketches} off={noteOff(live, readOnly)} />}
               {rowPicker}
@@ -527,7 +528,7 @@ function Reader({ model, problems, codeBase, runs, runProblems, failureProblems,
                   setFilter({})
                 }}
                 onMode={selectMode} onFilter={setFilter} onClearPart={() => setSide(undefined)} onPickShape={pickShape}
-                onShowFlow={showFlow} onSeenInRun={seenInRun} onCopy={copyFailures} editing={editing} run={run} onCreate={live && !readOnly ? toggleEdit : undefined} />
+                onShowFlow={showFlow} onSeenInRun={seenInRun} onCopy={copyFailures} editing={editing} run={run} onCreate={live && !readOnly ? toggleEdit : undefined} announce={announce} />
             </NavPanel>
           )}
           {nav === 'yaml' && (

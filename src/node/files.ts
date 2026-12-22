@@ -21,6 +21,7 @@ import { parseRun } from '../core/perf/parse.ts'
 import type { Run } from '../core/perf/types.ts'
 import type { State } from '../core/state.ts'
 import { own } from '../core/text.ts'
+import { pointsOutside, realPlace } from './places.ts'
 import { listSketches, modelOfSketch, nameOfModel, repoOf } from './sketches.ts'
 import { codeBase } from './git.ts'
 
@@ -63,8 +64,22 @@ function deepFreeze<T>(value: T): T {
   return value
 }
 
-/** The last parse of each file, by folder and path, with the hash of the text it came from. */
-const parsedFiles = new Map<string, { hash: string; value: unknown }>()
+/**
+ * The last parse of each file with the hash of the text it came from, by folder and then path. The folders are what is capped, so a long-lived server doesn't grow forever: a cap on
+ * files would drop each file of a bigger folder just before it is asked for again.
+ */
+const MAX_PARSED_FOLDERS = 32
+const parsedFolders = new Map<string, Map<string, { hash: string; value: unknown }>>()
+
+function parsedIn(dir: string): Map<string, { hash: string; value: unknown }> {
+  const key = resolve(dir)
+  let files = parsedFolders.get(key)
+  if (!files) {
+    if (parsedFolders.size >= MAX_PARSED_FOLDERS) parsedFolders.delete(parsedFolders.keys().next().value!)
+    parsedFolders.set(key, (files = new Map()))
+  }
+  return files
+}
 
 /**
  * What `parse` makes of a file, kept until the file's text changes: reading a folder again after one save then parses only the file that was saved, not all of them. A parsed file
@@ -72,42 +87,12 @@ const parsedFiles = new Map<string, { hash: string; value: unknown }>()
  */
 function parsedOnce<T>(dir: string, rel: string, hash: string | null | undefined, parse: () => T): T {
   if (hash === null || hash === undefined) return parse()
-  const key = `${resolve(dir)}\0${rel}`
-  const hit = parsedFiles.get(key)
+  const files = parsedIn(dir)
+  const hit = files.get(rel)
   if (hit?.hash === hash) return hit.value as T
   const value = deepFreeze(parse())
-  parsedFiles.set(key, { hash, value })
+  files.set(rel, { hash, value })
   return value
-}
-
-/** Where `rel` really is: the real path of the file, or of the nearest folder above it that exists, with the rest of the path put back. */
-export async function realPlace(dir: string, rel: string): Promise<string> {
-  let path = join(dir, rel)
-  const rest: string[] = []
-  for (;;) {
-    try {
-      return join(await realpath(path), ...rest)
-    } catch (e) {
-      const code = (e as NodeJS.ErrnoException).code
-      if (code !== 'ENOENT' && code !== 'ENOTDIR') throw e
-      const parent = dirname(path)
-      if (parent === path) return join(path, ...rest)
-      rest.unshift(basename(path))
-      path = parent
-    }
-  }
-}
-
-/**
- * Whether `rel` leads out of the model folder: it, or a folder on the way to it, is a link to somewhere that is not inside the folder. A link that stays inside is fine, and
- * so is a model folder that is itself opened through a link, since both sides are compared by their real paths. A cloned repository can hold such a link, so
- * nothing is read through it and nothing is written through it.
- */
-export async function pointsOutside(dir: string, rel: string, realRoot?: string): Promise<boolean> {
-  const fold = (path: string) => (process.platform === 'win32' || process.platform === 'darwin' ? path.toLowerCase() : path)
-  const root = fold(realRoot ?? (await realPlace(dir, '')))
-  const place = fold(await realPlace(dir, rel))
-  return place !== root && !place.startsWith(root.endsWith(sep) ? root : root + sep)
 }
 
 /** A write that was refused because the file is, or sits behind, a link out of the model folder. */
@@ -358,7 +343,10 @@ async function readState(dir: string): Promise<State> {
       ...(sketches.length > 0 ? { sketches } : {}),
       ...(sketch ? { sketch } : {}),
     }
-    states.set(resolve(dir), { key, state })
+    const resolved = resolve(dir)
+    states.delete(resolved)
+    if (states.size >= MAX_STATES) states.delete(states.keys().next().value!)
+    states.set(resolved, { key, state })
     return state
   } catch (e) {
     if (e instanceof ParseError) return { parseError: { file: e.file, line: e.line, message: e.reason } }
@@ -366,7 +354,8 @@ async function readState(dir: string): Promise<State> {
   }
 }
 
-/** The last state made of each folder, with what it was made of. */
+/** The last state made of each folder, with what it was made of (capped so browsing many models doesn't grow forever). */
+const MAX_STATES = 32
 const states = new Map<string, { key: string; state: State }>()
 
 type Reading = { now: Promise<State>; next?: Promise<State> }
@@ -431,6 +420,12 @@ export async function loadReport(dir: string): Promise<Report> {
 
 const queues = new Map<string, Promise<unknown>>()
 
+/** Throws the ParseError that reading `text` back as `rel` would, when it is over the size limit: a file Flowy writes is one it can read. */
+export function refuseTooBig(rel: string, text: string | null): void {
+  const size = text === null ? 0 : Buffer.byteLength(text)
+  if (size > MAX_FILE_BYTES) throw new ParseError(rel, tooBig(size))
+}
+
 /**
  * Write one file under dir (null deletes it), but only if it still has the version the caller
  * read; null or undefined means it must not exist yet. Saves to the same file run one at a
@@ -438,6 +433,7 @@ const queues = new Map<string, Promise<unknown>>()
  */
 export async function saveFile(dir: string, rel: string, text: string | null, expected: string | null | undefined): Promise<string | null> {
   if (!isAllowedPath(rel)) throw new Error(`refusing to write "${rel}"`)
+  refuseTooBig(rel, text)
   return queued(dir, rel, () => saveNow(dir, rel, text, expected ?? null))
 }
 
@@ -452,6 +448,7 @@ export type FileWrite = { rel: string; text: string | null; expected: string | n
 export async function saveFiles(dir: string, writes: readonly FileWrite[]): Promise<void> {
   const olds = new Map<string, string | null>()
   for (const w of writes) {
+    refuseTooBig(w.rel, w.text)
     const current = await readText(dir, w.rel)
     const version = current === null ? null : hashText(current)
     if (version !== (w.expected ?? null)) throw new VersionConflict(w.rel, version)
@@ -490,6 +487,7 @@ export function saveRunCompare(dir: string, rel: string, tag: CompareTag | undef
     const version = current === null ? null : hashText(current)
     if (current === null || version !== expected) throw new VersionConflict(rel, version)
     const text = setRunCompare(current, tag)
+    refuseTooBig(rel, text)
     parseRun(id, text) // never write what can't be played
     if (text === current) return version as string
     await beforeWrite?.() // the write is certain now

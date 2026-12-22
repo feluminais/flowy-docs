@@ -3,8 +3,6 @@
 A native reader and editor of the same folders, with its own renderer and no server. [The canvas](canvas.md), Performance, Failures and Compare hold here too, with the same words and keys, except:
 
 - Address: none.
-- A run's tag: no Undo, as in the browser.
-- Player: the speed and Hide the step last until it closes. Autoplay is kept for the next time, as in the browser.
 - Layout: shapes you haven't dragged can sit a little differently. Dragged ones are where `layout.yaml` says.
 - A file that can't be read: the last good model stays, with the reason in a banner and editing off.
 - Images in descriptions: never fetched, shown as their description in brackets.
@@ -24,7 +22,7 @@ A native reader and editor of the same folders, with its own renderer and no ser
 ## Source
 
 - **File › Open Code In** lists the editors found on this computer: VS Code, Cursor, Windsurf, VSCodium, Zed, the JetBrains IDEs, Visual Studio, Sublime Text and Notepad++. A path's button is named for the one picked (the first found until you pick).
-- VS Code and its forks, the JetBrains IDEs, Zed and Sublime Text open the project with the file at its line, in the window that already has the project. Visual Studio and Notepad++ open the file alone.
+- The JetBrains IDEs, Zed and Sublime Text open the project with the file at its line, in the window that already has the project. VS Code and its forks open the file at its line in an existing window. Visual Studio and Notepad++ open the file alone.
 - A folder, or a file on a computer with no editor, has **Show in folder** instead.
 
 ## Tabs

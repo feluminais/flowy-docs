@@ -1,6 +1,6 @@
 # Shortcuts
 
-**?** in the app or the browser lists these, all but Ctrl+Enter.
+**?** in the app or the browser lists these, all but Ctrl+Enter and the app's File menu keys (Ctrl+O, F5, Ctrl+Shift+W, Ctrl+Q, Ctrl+Shift+N).
 
 | Shortcut | Action |
 | --- | --- |

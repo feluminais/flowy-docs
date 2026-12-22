@@ -42,7 +42,6 @@ export function SourceProvider({ codeBase, codeRoot, children }: { codeBase?: st
     const opener: Opener = vscode ? { kind: 'host', folder: hostFolder() } : codeRoot ? { kind: 'address', editor, root: codeRoot } : undefined
     return { opener, remote: remoteOf(codeBase), editor, pick }
     // `pick` is new each render but always does the same thing.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked, codeBase, codeRoot])
   return <SourceContext.Provider value={value}>{children}</SourceContext.Provider>
 }
@@ -121,39 +120,30 @@ export function SourceList({ code, title = SOURCE_WORDS.title, bare, inCard, col
   }
   const refs = codeRefsOf(code)
   if (refs.length === 0) return null
-  if (collapsible) {
-    const list = (
-      <ul className="code-list">
-        {refs.map((r, i) => <Row key={i} at={r} compact={inCard} />)}
-      </ul>
-    )
-    return (
-      <section className={inCard ? 'source-list collapsible compact' : 'source-list collapsible'} aria-label={title}>
-        <button type="button" className="source-toggle" aria-expanded={isOpen} onClick={toggle}>
-          {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          <Folder size={14} />
-          <span className="source-toggle-title">{title}</span>
-          <span className="count">{refs.length}</span>
-          <span className="source-toggle-rule" aria-hidden="true" />
-        </button>
-        {isOpen && list}
-        {isOpen && !bare && !inCard && opener?.kind === 'address' && pick && refs.some(r => !r.path.endsWith('/')) && (
-          <div className="source-editor">
-            <span className="muted" aria-hidden="true">{SOURCE_WORDS.editor}</span>
-            <Dropdown label={SOURCE_WORDS.editor} title={SOURCE_WORDS.editor} options={EDITORS.map(e => [e.id, e.name])} value={editor.id} onChange={pick} />
-          </div>
-        )}
-      </section>
-    )
-  }
-  const sectionClass = [bare ? 'source-list bare' : 'source-list', inCard ? 'compact' : ''].filter(Boolean).join(' ')
+  const showEditor = !bare && !inCard && opener?.kind === 'address' && pick && refs.some(r => !r.path.endsWith('/'))
+  const showBody = !collapsible || isOpen
+  const sectionClass = collapsible
+    ? (inCard ? 'source-list collapsible compact' : 'source-list collapsible')
+    : [bare ? 'source-list bare' : 'source-list', inCard ? 'compact' : ''].filter(Boolean).join(' ')
   return (
     <section className={sectionClass} aria-label={title}>
-      {!bare && <Section icon={Folder} title={title} count={refs.length} />}
-      <ul className="code-list">
-        {refs.map((r, i) => <Row key={i} at={r} compact={inCard} />)}
-      </ul>
-      {!bare && !inCard && opener?.kind === 'address' && pick && refs.some(r => !r.path.endsWith('/')) && (
+      {collapsible
+        ? (
+          <button type="button" className="source-toggle" aria-expanded={isOpen} onClick={toggle}>
+            {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            <Folder size={14} />
+            <span className="source-toggle-title">{title}</span>
+            <span className="count">{refs.length}</span>
+            <span className="source-toggle-rule" aria-hidden="true" />
+          </button>
+        )
+        : !bare && <Section icon={Folder} title={title} count={refs.length} />}
+      {showBody && (
+        <ul className="code-list">
+          {refs.map((r, i) => <Row key={i} at={r} compact={inCard} />)}
+        </ul>
+      )}
+      {showBody && showEditor && (
         <div className="source-editor">
           <span className="muted" aria-hidden="true">{SOURCE_WORDS.editor}</span>
           <Dropdown label={SOURCE_WORDS.editor} title={SOURCE_WORDS.editor} options={EDITORS.map(e => [e.id, e.name])} value={editor.id} onChange={pick} />

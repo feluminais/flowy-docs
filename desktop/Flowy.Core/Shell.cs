@@ -166,7 +166,7 @@ public sealed record NavigatorState(string? Tab, IReadOnlyList<string> Expanded,
 /// remembers, by <see cref="ModelFolders.Key"/>. <c>ShowChanges</c> is the comparison's Show changes switch (off until it is turned on). <c>Autoplay</c> is the player's Autoplay switch
 /// (on until it is turned off), shared by every flow and tab; a pane of a comparison does not take part.
 /// </summary>
-public sealed record UserState(IReadOnlyList<string> Recent, string? Lines, bool CheckForUpdates, WindowSize? Window = null, string? OpenFilesWith = null, IReadOnlyDictionary<string, NavigatorState>? Navigators = null, bool ShowChanges = false, bool Autoplay = true, string? CodeEditor = null)
+public sealed record UserState(IReadOnlyList<string> Recent, string? Lines, bool CheckForUpdates, WindowSize? Window = null, string? OpenFilesWith = null, IReadOnlyDictionary<string, NavigatorState>? Navigators = null, bool ShowChanges = false, bool Autoplay = true, string? CodeEditor = null, double Speed = 1, bool PlayerFolded = false, double? PlayerHeight = null)
 {
     public static UserState Default { get; } = new([], null, true);
 }
@@ -227,7 +227,10 @@ public sealed class UserStateStore(string file)
             var autoplay = !(root.TryGetProperty("autoplayOn", out var ap) && ap.ValueKind == JsonValueKind.False);
             // The editor Open in opens code with, by its id (see Editors). One the computer no longer has falls back to the first found, so any text is kept.
             var editor = root.TryGetProperty("codeEditor", out var ed) && ed.ValueKind == JsonValueKind.String && ed.GetString() is { Length: > 0 and <= 64 } id ? id : null;
-            return new UserState(recent, lines, updates, window, openWith, navigators, changes, autoplay, editor);
+            var speed = root.TryGetProperty("speed", out var sp) && sp.ValueKind == JsonValueKind.Number && sp.TryGetDouble(out var rate) && rate is 0.5 or 1 or 2 ? rate : 1;
+            var playerFolded = root.TryGetProperty("playerFolded", out var pf) && pf.ValueKind == JsonValueKind.True;
+            double? playerHeight = root.TryGetProperty("playerHeight", out var ph) && ph.ValueKind == JsonValueKind.Number && ph.TryGetDouble(out var tall) && tall is > 0 and <= 10000 ? tall : null;
+            return new UserState(recent, lines, updates, window, openWith, navigators, changes, autoplay, editor, speed, playerFolded, playerHeight);
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -242,7 +245,7 @@ public sealed class UserStateStore(string file)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             var temp = file + ".tmp";
-            System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(new { recent = state.Recent, lines = state.Lines, checkForUpdates = state.CheckForUpdates, showChanges = state.ShowChanges, autoplayOn = state.Autoplay, openFilesWith = state.OpenFilesWith, codeEditor = state.CodeEditor, window = state.Window is { } w ? new { width = w.Width, height = w.Height, maximized = w.Maximized } : null, navigators = state.Navigators?.ToDictionary(k => k.Key, k => new { tab = k.Value.Tab, expanded = k.Value.Expanded, navWidth = k.Value.NavWidth, detailsWidth = k.Value.DetailsWidth }) }, Json));
+            System.IO.File.WriteAllText(temp, JsonSerializer.Serialize(new { recent = state.Recent, lines = state.Lines, checkForUpdates = state.CheckForUpdates, showChanges = state.ShowChanges, autoplayOn = state.Autoplay, speed = state.Speed, playerFolded = state.PlayerFolded, playerHeight = state.PlayerHeight, openFilesWith = state.OpenFilesWith, codeEditor = state.CodeEditor, window = state.Window is { } w ? new { width = w.Width, height = w.Height, maximized = w.Maximized } : null, navigators = state.Navigators?.ToDictionary(k => k.Key, k => new { tab = k.Value.Tab, expanded = k.Value.Expanded, navWidth = k.Value.NavWidth, detailsWidth = k.Value.DetailsWidth }) }, Json));
             System.IO.File.Move(temp, file, true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

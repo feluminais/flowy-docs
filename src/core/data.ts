@@ -1,5 +1,5 @@
 import { Document, isMap as isYamlMap, isScalar, isSeq } from 'yaml'
-import { isMap } from './text.ts'
+import { isMap, plural } from './text.ts'
 import type { FlowyObject } from './model.ts'
 import { flowMap, flowSeq, flowTextLists, readYaml } from './yamltext.ts'
 
@@ -35,8 +35,6 @@ export type DataShown = {
 
 /** Non-blank text, or undefined: a blank value counts as left out. */
 const text = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v : undefined)
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** A written type split into the type and whether it can be empty: "int?" is `int` and nullable, "?" is nullable with no type. */
 function typeOf(raw: unknown): Pick<DataColumn, 'type' | 'nullable'> {

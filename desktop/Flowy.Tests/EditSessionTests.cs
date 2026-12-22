@@ -162,6 +162,33 @@ public class EditSessionTests
     }
 
     [Fact]
+    public void An_edit_that_makes_a_file_too_big_to_read_back_is_refused_and_writes_nothing()
+    {
+        var (temp, dir) = Copy();
+        using var _ = temp;
+        var before = Read(dir, "model.yaml");
+        var session = new EditSession(dir);
+        var message = session.Apply(d => EditOps.PutObject(d, new ObjectInput("api", Tech: new string('x', 5_300_000)))).Message;
+        Assert.Contains("is 5.1 MB, more than the 5 MB Flowy reads", message);
+        Assert.Equal(before, Read(dir, "model.yaml"));
+        Assert.False(session.CanUndo);
+        Assert.Throws<ParseError>(() => FileStore.Save(dir, "flows/huge.yaml", new string('x', 5_300_000), null));
+        Assert.False(File.Exists(Path.Combine(dir, "flows", "huge.yaml")));
+    }
+
+    [Fact]
+    public void Only_the_last_hundred_edits_can_be_undone()
+    {
+        var (temp, dir) = Copy();
+        using var _ = temp;
+        var session = new EditSession(dir);
+        for (var i = 0; i <= EditSession.MaxUndo; i++) Assert.Equal(EditResult.Ok, session.Apply(d => EditOps.PutObject(d, new ObjectInput("api", Tech: $"v{i}"))));
+        for (var i = 0; i < EditSession.MaxUndo; i++) Assert.Equal(EditResult.Ok, session.Undo());
+        Assert.Equal("Nothing to undo.", session.Undo().Message);
+        Assert.Contains("tech: v0", Read(dir, "model.yaml")); // the first edit is the one that can't be taken back
+    }
+
+    [Fact]
     public void Undo_puts_back_what_the_edit_wrote_and_redo_does_it_again()
     {
         var (temp, dir) = Copy();

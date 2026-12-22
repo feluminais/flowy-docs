@@ -112,8 +112,6 @@ internal sealed partial class ReaderView
     /// <summary>The question "Discard the note?", while it is asked (for tests).</summary>
     internal DraftAsk? AskShown => _compareMode.Ask;
 
-    internal void ToggleCompareKey() => _compareMode.Toggle();
-
     /// <summary>The question "Remove the link and its note", while it is asked (for tests).</summary>
     internal DraftAsk? UnlinkAskShown => _compareMode.UnlinkAsk;
 }

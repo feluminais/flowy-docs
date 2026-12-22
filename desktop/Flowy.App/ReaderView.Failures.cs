@@ -20,8 +20,6 @@ internal sealed partial class ReaderView
 
     internal void PickModeById(string? id) => _failures.SelectMode(id);
 
-    internal void StepFailureList(Key key) => _failures.Step(key);
-
     /// <summary>What a click on a problem in the bar's list does.</summary>
     internal void JumpToProblem(Problem problem) => Jump(problem);
 }

@@ -79,7 +79,7 @@ internal sealed class CanvasView : Border
     private IPointer? _panPointer;
     private readonly Border _marquee = new()
     {
-        Background = new SolidColorBrush(Color.FromArgb(36, 30, 144, 255)), BorderBrush = Brushes.DodgerBlue, BorderThickness = new Thickness(1),
+        Classes = { "marquee" }, BorderThickness = new Thickness(1),
         HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, IsHitTestVisible = false, IsVisible = false,
     };
 
@@ -1263,7 +1263,7 @@ internal sealed class CanvasView : Border
                 e.Pointer.Capture(this);
                 if (_gesture == Gesture.Connect)
                 {
-                    _rubber = new Line { Stroke = Brushes.DodgerBlue, StrokeThickness = 2 / _viewport.Zoom, StrokeDashArray = [4, 3], IsHitTestVisible = false };
+                    _rubber = new Line { Classes = { "rubber" }, StrokeThickness = 2 / _viewport.Zoom, StrokeDashArray = [4, 3], IsHitTestVisible = false };
                     _stage.Children.Add(_rubber);
                 }
             }

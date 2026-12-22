@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { serveModel, systems } from './serve.ts'
+import { atRest, layout } from './waits.ts'
 
 // The Failures tab as a reader meets it on a short window: the picked mode's card is in view, the rows say what they are, and what fails is
 // outlined in the colour of the mode's band. The Plum demo's Stripe time-out is Medium (96), so it must not read as High.
@@ -11,7 +12,7 @@ async function open(page: Page, route: string) {
   await page.setViewportSize({ width: 1280, height: 880 })
   await page.goto(route)
   await page.locator('.react-flow__node').first().waitFor()
-  await page.waitForTimeout(600)
+  await atRest(page, layout(page))
 }
 
 test('a picked mode has its card above the list and in view', async ({ page }) => {

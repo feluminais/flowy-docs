@@ -1,3 +1,4 @@
+import { plural } from '../../src/core/text.ts'
 import { useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { typesIn } from '../../src/core/check.ts'
@@ -43,12 +44,11 @@ import { SourceField, SourceList } from './Source.tsx'
  * `name:` and `about:` of model.yaml), how much there is, and where to go next. In edit mode a form for the two.
  */
 export function OverviewPanel({ model, totals, editing, run, onClose }: Common & { totals: { shapes: number; flows: number; problems: number }; editing: boolean }) {
-  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
   const [name, about] = [projectName(model), projectAbout(model)]
   return (
     <Panel onClose={onClose}>
       <h2>{name || 'Overview'}</h2>
-      <p className="muted">{count(totals.shapes, 'shape')} · {count(totals.flows, 'flow')}{totals.problems > 0 && ` · ${count(totals.problems, 'problem')}`}</p>
+      <p className="muted">{plural(totals.shapes, 'shape')} · {plural(totals.flows, 'flow')}{totals.problems > 0 && ` · ${plural(totals.problems, 'problem')}`}</p>
       {about && !editing && <div className="prose"><Description text={about} /></div>}
       {editing ? (
         <form className="form" onSubmit={e => e.preventDefault()}>
@@ -261,7 +261,7 @@ export function ObjectPanel({ model, id, editing, problems, codeBase, state, run
  * The connections one line stands for (a zoomed-out line can merge several), each with its label. A view draws one line between two shapes,
  * so when connections run both ways they are listed under one heading per way.
  */
-export function LinePanel({ model, view, from, to, strand, editing, problems, run, onClose, onDelete, onHover, onVisualize, focusLabel }: Common & { onDelete: Delete; onHover?: (line?: string) => void; onVisualize?: () => void; view: string; from: string; to: string; strand?: string; editing: boolean; problems: Problem[]; focusLabel?: number }) {
+export function LinePanel({ model, view, from, to, strand, editing, problems, run, onClose, onDelete, onHover, onVisualize, focusLabel, announce }: Common & { onDelete: Delete; onHover?: (line?: string) => void; onVisualize?: () => void; view: string; from: string; to: string; strand?: string; editing: boolean; problems: Problem[]; focusLabel?: number; announce?: (text: string) => void }) {
   // A payload made from a name in the picker, until its first About saves it (see NewPayload): which connection, and its name.
   const [fresh, setFresh] = useState<{ index: number; name: string }>()
   const lines = connectionsOf(model, view, from, to)
@@ -317,7 +317,7 @@ export function LinePanel({ model, view, from, to, strand, editing, problems, ru
                 return done
               }} />
             )}
-            {idsOf(c.payloads).map(id => <PayloadForm key={id} model={model} id={id} run={run} offLine={m => withoutPayload(m, which, id)} />)}
+            {idsOf(c.payloads).map(id => <PayloadForm key={id} model={model} id={id} run={run} offLine={m => withoutPayload(m, which, id)} onDelete={announce} />)}
             <SourceField code={c.code} onSave={code => run(m => setCode(m, { line: which }, code))} />
             <button type="button" className="danger" onClick={() => onDelete([{ line: which }])}><Trash size={16} />Delete</button>
           </form>

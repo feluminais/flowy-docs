@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { FocusEvent as ReactFocusEvent, MouseEvent as ReactMouseEvent } from 'react'
 import type { Edge, FitViewOptions, NodeChange, ReactFlowInstance } from '@xyflow/react'
 import { pairMode } from '../../src/core/model.ts'
@@ -27,6 +27,7 @@ export function useClickWait() {
     clearTimeout(opening.current)
     openingBox.current = undefined
   }
+  useEffect(() => cancelOpen, [])
   return { opening, openingBox, cancelOpen }
 }
 

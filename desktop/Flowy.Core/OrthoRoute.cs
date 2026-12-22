@@ -98,9 +98,8 @@ public static class OrthoRoute
         public Side Side { get; } = side;
     }
 
-    private sealed class EdgeSpec(int idx, OrthoEdge edge, OrthoBox fromBox, OrthoBox toBox, Side fromSide, Side toSide)
+    private sealed class EdgeSpec(OrthoEdge edge, OrthoBox fromBox, OrthoBox toBox, Side fromSide, Side toSide)
     {
-        public int Idx { get; } = idx;
         public OrthoEdge Edge { get; } = edge;
         public OrthoBox FromBox { get; } = fromBox;
         public OrthoBox ToBox { get; } = toBox;
@@ -126,7 +125,7 @@ public static class OrthoRoute
             var fromSide = Facing(fromBox.Rect, toBox.Rect);
             var toSide = Facing(toBox.Rect, fromBox.Rect);
             var idx = specs.Count;
-            specs.Add(new EdgeSpec(idx, e, fromBox, toBox, fromSide, toSide));
+            specs.Add(new EdgeSpec(e, fromBox, toBox, fromSide, toSide));
 
             void Add(OrthoBox box, OrthoBox other, Side side, bool isFrom)
             {

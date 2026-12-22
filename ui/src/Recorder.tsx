@@ -240,7 +240,7 @@ function FolderList({ model }: { model: Model }) {
 }
 
 /** The step list beside the canvas while recording a flow: click two boxes, type what happens, press Enter. */
-export function Recorder({ model, view, rec, onChange, onOpenFlow, run, onClose }: Common & { view: string; rec: Recording; onChange: (rec: Recording) => void; onOpenFlow: (id: string) => void }) {
+export function Recorder({ model, view, rec, onChange, onOpenFlow, run, onClose, onDelete }: Common & { view: string; rec: Recording; onChange: (rec: Recording) => void; onOpenFlow: (id: string) => void; onDelete?: (text: string) => void }) {
   // The shapes a step can be taken by, listed once for all its steps, not once for each.
   const shapes = useMemo(() => Object.entries(model.objects).map(([id, o]) => ({ id, type: o.type, name: o.name || id })), [model.objects])
   // A deleted step takes the focus with it: it goes to the delete button of the step that took its place (the last, when it was the last), else to the panel.
@@ -372,7 +372,7 @@ export function Recorder({ model, view, rec, onChange, onOpenFlow, run, onClose 
       {flow && <GroupsSection flowId={rec.id} steps={steps} groups={groups} edit={edit} />}
       <CompareSection key={rec.id} model={model} flowId={rec.id} run={run} off={flow ? undefined : 'Record a step first'} onOpen={onOpenFlow} />
       <div className="panel-buttons">
-        {flow && <button className="danger" onClick={() => void run(m => deleteFlow(m, rec.id)).then(saved => saved && onClose())}><Trash size={16} />Delete flow</button>}
+        {flow && <button className="danger" onClick={() => void run(m => deleteFlow(m, rec.id)).then(saved => { if (!saved) return; onDelete?.(`Deleted ${flow.name || rec.id}.`); onClose() })}><Trash size={16} />Delete flow</button>}
         <button className="primary" onClick={onClose}><Check size={16} />Done</button>
       </div>
     </Panel>

@@ -90,8 +90,13 @@ function attach(panel: vscode.WebviewPanel, dir: string, canvas: { media: vscode
 
   // The page can only hear a request once it has loaded, and its first request is the State, so that marks it ready.
   let ready = false
+  let disposed = false
   const waiting: Target[] = []
-  const send = (target: Target) => void panel.webview.postMessage(revealMessage(target))
+  const post = (message: unknown) => {
+    if (disposed) return Promise.resolve(false)
+    return Promise.resolve(panel.webview.postMessage(message)).catch(() => false)
+  }
+  const send = (target: Target) => void post(revealMessage(target))
   const docs: Docs = { reveal: target => (ready ? send(target) : void waiting.push(target)) }
   open.set(dir, { panel, docs })
 
@@ -105,13 +110,16 @@ function attach(panel: vscode.WebviewPanel, dir: string, canvas: { media: vscode
     if (url !== undefined) return void vscode.env.openExternal(vscode.Uri.parse(url))
     const asked = requestOf(message)
     if (!asked) return
+    let reply: ReturnType<typeof responseMessage>
     try {
-      await panel.webview.postMessage(responseMessage(asked.id, { value: await answer(dir, asked.request) }))
+      reply = responseMessage(asked.id, { value: await answer(dir, asked.request) })
     } catch (e) {
       // Not a refused write (that is an answer with its own status) but something the disk or the editor did: the page shows the message.
-      await panel.webview.postMessage(responseMessage(asked.id, { error: e instanceof Error ? e.message : String(e) }))
+      reply = responseMessage(asked.id, { error: e instanceof Error ? e.message : String(e) })
     }
-    if (asked.request.op === 'state' && !ready) {
+    if (disposed) return
+    await post(reply)
+    if (!disposed && asked.request.op === 'state' && !ready) {
       ready = true
       waiting.splice(0).forEach(send)
     }
@@ -123,12 +131,13 @@ function attach(panel: vscode.WebviewPanel, dir: string, canvas: { media: vscode
   const changed = (file: vscode.Uri) => {
     if (file.fsPath.endsWith('.tmp')) return // saveFile's temp files; the rename that follows is reported on its own
     clearTimeout(timer)
-    timer = setTimeout(() => void panel.webview.postMessage(changedMessage()), 100)
+    timer = setTimeout(() => void post(changedMessage()), 100)
   }
   watcher.onDidChange(changed)
   watcher.onDidCreate(changed)
   watcher.onDidDelete(changed)
   panel.onDidDispose(() => {
+    disposed = true
     clearTimeout(timer)
     watcher.dispose()
     if (open.get(dir)?.panel === panel) open.delete(dir)

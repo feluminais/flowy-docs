@@ -49,7 +49,9 @@ public static partial class CodeLinks
             try
             {
                 var output = process.StandardOutput.ReadToEndAsync(timeout.Token);
+                var error = process.StandardError.ReadToEndAsync(timeout.Token);
                 await process.WaitForExitAsync(timeout.Token);
+                await error;
                 if (process.ExitCode != 0) throw new InvalidOperationException("git failed");
                 return (await output).Trim();
             }

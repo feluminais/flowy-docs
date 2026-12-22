@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import type { LaneRow } from '../../src/core/captions.ts'
 
@@ -6,11 +6,26 @@ import type { LaneRow } from '../../src/core/captions.ts'
 const stepsWord = (n: number) => (n === 1 ? '1 step' : `${n} steps`)
 
 /**
- * The popup list of every flow path of a branch, opened from the branch path button on the progress bar.
+ * The context-window list of every flow path of a branch, anchored directly above the branch path button on the progress bar.
  * Picking a path goes to its first stop (`onPick`); Esc or a click elsewhere closes the list.
  */
-export function PathList({ rows, onPick, onClose }: { rows: LaneRow[]; onPick: (stop: number) => void; onClose: () => void }) {
+export function PathList({ rows, anchor, onPick, onClose }: { rows: LaneRow[]; anchor: HTMLElement; onPick: (stop: number) => void; onClose: () => void }) {
   const list = useRef<HTMLUListElement>(null)
+  const [pos, setPos] = useState<{ left: number; bottom: number } | null>(null)
+  useLayoutEffect(() => {
+    const place = () => {
+      const rect = anchor.getBoundingClientRect()
+      const width = list.current?.offsetWidth ?? 240
+      const margin = 8
+      const center = rect.left + rect.width / 2
+      const left = Math.max(margin, Math.min(window.innerWidth - width - margin, center - width / 2))
+      const bottom = Math.max(margin, window.innerHeight - rect.top + 6)
+      setPos({ left, bottom })
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [anchor, rows.length])
   useEffect(() => {
     // Esc closes the list ahead of the player's keys.
     const onKey = (e: KeyboardEvent) => {
@@ -23,7 +38,7 @@ export function PathList({ rows, onPick, onClose }: { rows: LaneRow[]; onPick: (
     }
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('pointerdown', onDown, true)
-    list.current?.querySelector<HTMLElement>('[aria-selected="true"], [role="option"]')?.focus()
+    list.current?.querySelector<HTMLElement>('[aria-selected="true"], [role="option"]')?.focus({ preventScroll: true })
     return () => {
       window.removeEventListener('keydown', onKey, true)
       window.removeEventListener('pointerdown', onDown, true)
@@ -41,7 +56,7 @@ export function PathList({ rows, onPick, onClose }: { rows: LaneRow[]; onPick: (
     items[Math.min(items.length - 1, Math.max(0, at + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus()
   }
   return (
-    <ul ref={list} className="lane-list" role="listbox" aria-label="Flow paths" onKeyDown={onListKey}>
+    <ul ref={list} className="lane-list" role="listbox" aria-label="Flow paths" style={pos ? { left: pos.left, bottom: pos.bottom } : undefined} onKeyDown={onListKey}>
       {rows.map((r, i) => (
         <li key={i} role="option" aria-selected={r.state === 'on'} tabIndex={-1} className={r.state === 'on' ? 'on' : undefined} onClick={() => pick(r)}
           onKeyDown={e => {

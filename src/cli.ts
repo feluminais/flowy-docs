@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { plural } from './core/text.ts'
 import { spawn } from 'node:child_process'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +11,8 @@ import { tidyViews } from './core/ops.ts'
 import { analysisText } from './core/failures.ts'
 import { FILE_KINDS, kindOfPath, pathOf } from './core/filekinds.ts'
 import { modelOf } from './core/state.ts'
-import { listSketches, sketchDir, sketchFolderIn } from './node/sketches.ts'
+import { sketchFolder } from './core/sketches.ts'
+import { listSketches, sketchDir } from './node/sketches.ts'
 import { exportSite } from './node/export.ts'
 import { commitEdit } from './node/commit.ts'
 import { loadDir, loadReport, loadState } from './node/files.ts'
@@ -54,8 +56,6 @@ const ui = fileURLToPath(new URL('../dist/ui', import.meta.url))
 
 /** The one folder every command but the server works on: the last --dir, else flowy. */
 const oneDir = resolve(args?.values.dir?.at(-1) ?? 'flowy')
-
-const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 // --flow and --view belong to mermaid. Anywhere else they're a typo, so show the usage line instead of ignoring them.
 const mermaidFlags = args?.values.flow !== undefined || args?.values.view !== undefined
@@ -104,19 +104,19 @@ async function printFailures(dir: string, analysis: string | undefined, format: 
 async function printCheck(dir: string): Promise<number> {
   const { model, runs, problems } = await loadReport(dir)
   for (const p of problems) console.error(`${p.file}: ${p.message}`)
-  const what = `${count(Object.keys(model.objects).length, 'shape')}, ${count(Object.keys(model.flows).length, 'flow')}, ${count(Object.keys(model.failures).length, 'failure analysis', 'failure analyses')} and ${count(Object.keys(runs).length, 'load-test run')} in ${dir}`
+  const what = `${plural(Object.keys(model.objects).length, 'shape')}, ${plural(Object.keys(model.flows).length, 'flow')}, ${plural(Object.keys(model.failures).length, 'failure analysis', 'failure analyses')} and ${plural(Object.keys(runs).length, 'load-test run')} in ${dir}`
   if (problems.length === 0) console.log(`No problems in ${what}.`)
-  else console.error(`${count(problems.length, 'problem')} in ${what}.`)
+  else console.error(`${plural(problems.length, 'problem')} in ${what}.`)
   // Each sketch is a model of its own, checked on its own; its files are named from the model folder.
   let found = problems.length
   for (const { id } of await listSketches(dir)) {
-    const at = sketchFolderIn(dir, id)
+    const at = sketchFolder(id)
     try {
       const sketch = await loadReport(sketchDir(dir, id))
       for (const p of sketch.problems) console.error(`${at}/${p.file}: ${p.message}`)
-      const shapes = `${count(Object.keys(sketch.model.objects).length, 'shape')} and ${count(Object.keys(sketch.model.flows).length, 'flow')} in sketch ${id}`
+      const shapes = `${plural(Object.keys(sketch.model.objects).length, 'shape')} and ${plural(Object.keys(sketch.model.flows).length, 'flow')} in sketch ${id}`
       if (sketch.problems.length === 0) console.log(`No problems in ${shapes}.`)
-      else console.error(`${count(sketch.problems.length, 'problem')} in ${shapes}.`)
+      else console.error(`${plural(sketch.problems.length, 'problem')} in ${shapes}.`)
       found += sketch.problems.length
     } catch (e) {
       console.error(`${at}/${e instanceof Error ? e.message : String(e)}`)
@@ -150,8 +150,8 @@ if (args?.positionals[0] === 'mcp') {
   const out = resolve(args.values.out)
   try {
     const { boxes, flows, problems } = await exportSite({ dir: oneDir, ui, out })
-    const found = problems === 0 ? '' : ` It has ${count(problems, 'problem')}, listed on the page.`
-    console.log(`Exported ${count(boxes, 'shape', 'shapes')} and ${count(flows, 'flow')} to ${out}.${found}\n` +
+    const found = problems === 0 ? '' : ` It has ${plural(problems, 'problem')}, listed on the page.`
+    console.log(`Exported ${plural(boxes, 'shape', 'shapes')} and ${plural(flows, 'flow')} to ${out}.${found}\n` +
       "Put the folder on any static host, such as GitHub Pages. Browsers won't run it straight from disk.")
   } catch (e) {
     console.error(e instanceof Error ? e.message : String(e))
@@ -204,10 +204,10 @@ if (args?.positionals[0] === 'mcp') {
     const { port } = await startServer({ dir: models[0].dir, ui, port: Number(args.values.port), history: models[0].history, models, discovery: catalog && { catalog, historyFor: history }, sketchHistory: d => openHistory(d, { app: 'browser' }) })
     const url = `http://127.0.0.1:${port}/`
     const list = catalog?.list()
-    const stopped = list?.stoppedBy ? ` (stopped after ${count(list.looked, 'folder')}; Scan deeper in the page looks further)` : ''
+    const stopped = list?.stoppedBy ? ` (stopped after ${plural(list.looked, 'folder')}; Scan deeper in the page looks further)` : ''
     const showing = list?.scope
-      ? `Searched ${list.scope.root}, ${count(list.scope.depth, 'level')} deep: ${count(found.length, 'model')}${stopped}`
-      : `Showing ${models.length === 1 ? models[0].dir : `${count(models.length, 'model')}: ${models.map(m => m.where).join(', ')}`}`
+      ? `Searched ${list.scope.root}, ${plural(list.scope.depth, 'level')} deep: ${plural(found.length, 'model')}${stopped}`
+      : `Showing ${models.length === 1 ? models[0].dir : `${plural(models.length, 'model')}: ${models.map(m => m.where).join(', ')}`}`
     console.log(`Flowy Docs: ${url}\n${showing}. Press Ctrl+C to stop.`)
     if (args.values.open) openBrowser(url)
   } catch (e) {

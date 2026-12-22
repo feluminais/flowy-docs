@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { reducedMotion } from './reducedmotion.ts'
+import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import type { Model } from '../../src/core/model.ts'
 import type { Move } from './edit.ts'
@@ -21,20 +22,27 @@ export type Motion = { dir: Move; phase: 'leave' | 'arrive'; x: number; y: numbe
 export function useZoom({ canvas, model, go }: { canvas: RefObject<HTMLElement | null>; model: Model; go: (id: string) => void }) {
   const [motion, setMotion] = useState<Motion>()
   const motionTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const cancelMotion = () => {
+  const warmTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const clearTimers = () => {
     clearTimeout(motionTimer.current)
+    clearTimeout(warmTimer.current)
+  }
+  useEffect(() => clearTimers, [])
+  const cancelMotion = () => {
+    clearTimers()
     setMotion(undefined)
   }
   /** Open `id` with a zoom. A second zoom on the way, or reduced motion, opens it straight away. */
   const zoomTo = (id: string, dir: Move, x: number, y: number) => {
-    if (motion || matchMedia('(prefers-reduced-motion: reduce)').matches) return go(id)
+    if (motion || reducedMotion()) return go(id)
     const r = canvas.current?.getBoundingClientRect()
     const [ux, uy] = [x - (r?.width ?? 0) / 2, y - (r?.height ?? 0) / 2]
     const length = Math.hypot(ux, uy) || 1 // a box dead in the middle slides nowhere and just fades
     const slide = { dx: (ux / length) * 25, dy: (uy / length) * 25 }
     // A busy view takes a while to lay out the first time. The old one is still flying off (transform and opacity run off the main
     // thread), so work the new one out now, behind that, instead of when it should arrive.
-    setTimeout(() => toGraph(model, id), 30)
+    clearTimeout(warmTimer.current)
+    warmTimer.current = setTimeout(() => toGraph(model, id), 30)
     setMotion({ dir, phase: 'leave', x, y, ...slide, to: id })
     motionTimer.current = setTimeout(() => {
       go(id)

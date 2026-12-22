@@ -34,7 +34,9 @@ public static partial class YamlFiles
             try
             {
                 files = Directory.EnumerateFiles(System.IO.Path.Combine(dir, at)).Select(System.IO.Path.GetFileName).OfType<string>().ToList();
-                folders = Directory.EnumerateDirectories(System.IO.Path.Combine(dir, at)).Select(System.IO.Path.GetFileName).OfType<string>().Where(n => !n.StartsWith('.')).ToList();
+                folders = Directory.EnumerateDirectories(System.IO.Path.Combine(dir, at))
+                    .Where(d => !FolderContainment.IsLink(d))
+                    .Select(System.IO.Path.GetFileName).OfType<string>().Where(n => !n.StartsWith('.')).ToList();
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -43,7 +45,7 @@ public static partial class YamlFiles
             foreach (var name in files) if (FileStore.IsAllowed($"{at}/{name}")) paths.Add($"{at}/{name}");
             if (depth < MaxWalk) foreach (var name in folders) Walk($"{at}/{name}", depth + 1);
         }
-        foreach (var folder in Written) Walk(folder, 0);
+        foreach (var folder in Written) if (FolderContainment.IsInside(dir, folder)) Walk(folder, 0);
         // A link out of the folder is not part of the model, so it is not shown.
         return FileOrder(paths.Where(rel => FolderContainment.IsInside(dir, rel))).Select(rel => ReadOne(dir, rel)).ToList();
     }

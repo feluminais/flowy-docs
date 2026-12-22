@@ -45,7 +45,7 @@ internal static class SingleInstance
         }
         var stop = new CancellationTokenSource();
         var ready = TryOpen(key); // made here, not on the listener's thread: a launch right after this call finds a pipe to connect to
-        _ = Task.Run(() => Listen(key, received, ready, stop.Token));
+        _ = Task.Run(() => Listen(key, received, ready, stop));
         return new Owner(mutex, stop);
     }
 
@@ -66,8 +66,9 @@ internal static class SingleInstance
 
     // A pipe with no instance waiting turns a second launch away, which is a race when launches come one after another. So the next
     // instance is made as soon as one is connected to, before its message is read, and the pipe is never without one while this runs.
-    private static async Task Listen(string key, Action<string[], string> received, NamedPipeServerStream? next, CancellationToken token)
+    private static async Task Listen(string key, Action<string[], string> received, NamedPipeServerStream? next, CancellationTokenSource stop)
     {
+        var token = stop.Token;
         try
         {
             while (!token.IsCancellationRequested)
@@ -106,14 +107,25 @@ internal static class SingleInstance
         finally
         {
             if (next is not null) await next.DisposeAsync();
+            stop.Dispose();
         }
     }
 
     private sealed class Owner(Mutex mutex, CancellationTokenSource stop) : IDisposable
     {
+        private int _disposed;
+
         public void Dispose()
         {
-            stop.Cancel();
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            try
+            {
+                stop.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // listener already exited and disposed the token source
+            }
             try
             {
                 mutex.ReleaseMutex();

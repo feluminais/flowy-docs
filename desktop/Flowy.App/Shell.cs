@@ -52,6 +52,15 @@ internal sealed class Shell
     /// <summary>The player's Autoplay switch, as the reader left it.</summary>
     public void RememberAutoplay(bool on) => Remember(_state with { Autoplay = on });
 
+    /// <summary>The player's playback speed, as the reader left it.</summary>
+    public void RememberSpeed(double speed) => Remember(_state with { Speed = speed });
+
+    /// <summary>Whether the player's step body is folded, as the reader left it.</summary>
+    public void RememberPlayerFolded(bool folded) => Remember(_state with { PlayerFolded = folded });
+
+    /// <summary>The height the player was dragged to, or null for its usual one.</summary>
+    public void RememberPlayerHeight(double? height) => Remember(_state with { PlayerHeight = height });
+
     public void RememberCheckForUpdates(bool check) => Remember(_state with { CheckForUpdates = check });
 
     public void RememberWindow(WindowSize size) => Remember(_state with { Window = size });
@@ -202,7 +211,8 @@ internal sealed class Shell
     /// <summary>A folder from the command line (or a second launch), else the newest recent one that still exists, else a window asking for one.</summary>
     public async Task LaunchAsync(IReadOnlyList<string> args, string cwd, LaunchOptions? options = null)
     {
-        if (ModelFolders.FromArguments(args, cwd) is { } folder)
+        // For a picture, a folder with no model in it is passed over: saying so takes a dialog that nobody can answer, and the picture would never be taken.
+        if (ModelFolders.FromArguments(args, cwd) is { } folder && (options?.Shot is null || ModelFolders.Resolve(folder) is not null))
         {
             await OpenAsync(folder, _open.Values.LastOrDefault(), options);
             return;
@@ -301,7 +311,7 @@ internal static class MessageDialog
     public static async Task ShowAsync(Window? owner, string title, string message)
     {
         if (owner is { IsVisible: false }) owner = null;
-        var ok =new Button { Content = "OK", HorizontalAlignment = HorizontalAlignment.Right, IsDefault = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var ok = new Button { Content = "OK", HorizontalAlignment = HorizontalAlignment.Right, IsDefault = true, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
         ok.Classes.Add("tool");
         ok.Classes.Add("primary");
         var dialog = new Window

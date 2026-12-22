@@ -315,7 +315,7 @@ objects:
     type: component
     in: server
     name: Folder reader
-    code: [src/node/files.ts]
+    code: [src/node/files.ts, src/node/places.ts]
     description: |
       Reads the whole folder into one model and writes one file at a time.
 
@@ -651,7 +651,7 @@ objects:
     code: [src/core/sketches.ts, src/node/sketches.ts, src/node/sketchwrites.ts, desktop/Flowy.Core/Sketches.cs]
     description: |
       Keeps a sketch apart from the model: a sketch is a model of its own in `sketches/<id>/`, the same files read and written the same
-      way, empty or a copy of shapes it starts from. The old `drafts/<id>/` folder is still read.
+      way, empty or a copy of shapes it starts from.
 
       The model never reads a sketch, so a sketch can't change or break it. Every MCP tool takes a sketch id to work on one instead.
 connections:

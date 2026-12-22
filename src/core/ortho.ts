@@ -5,9 +5,9 @@ import type { Outline, PortSide, Rect } from './lanes.ts'
 /**
  * Graph-wide orthogonal (right-angled) edge router for a view's lone lines.
  *
- * Unlike independent per-edge smooth-step paths — which pile every connection on a box side onto the
+ * Unlike independent per-edge smooth-step paths, which pile every connection on a box side onto the
  * same midpoint port, run parallel segments a couple of pixels apart and cut straight through other
- * boxes — this routes the view as a whole in four passes:
+ * boxes, this routes the view as a whole in four passes:
  *   1. Pick facing sides and spread multiple ports along each side in crossing-free angular order.
  *   2. Build an orthogonal visibility/corridor grid around all boxes and run deterministic A* per edge
  *      with penalties for bends, box interiors, crossings and shared grid segments.

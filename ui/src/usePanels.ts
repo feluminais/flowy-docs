@@ -5,7 +5,7 @@ import { expandTo } from '../../src/core/outline.ts'
 import { NAV, PANEL } from './graph.ts'
 import { readHash } from './hash.ts'
 import { openTab } from './navstate.ts'
-import type { NavTab } from './navstate.ts'
+import type { FlowsView, NavTab } from './navstate.ts'
 import { keepNav, loadNav } from './navstore.ts'
 
 /**
@@ -33,6 +33,9 @@ export function usePanels({ model, view, selectedBox }: { model: Model; view: st
   const [navWidth, setNavWidth] = useState(remembered.navWidth ?? NAV) // dragged by the sashes on the panels' edges
   const [detailsWidth, setDetailsWidth] = useState(remembered.detailsWidth ?? PANEL)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set([ROOT, ...remembered.expanded])) // the project's own row starts open
+  // What narrows the Flows list and the tree stays while another tab is looked at.
+  const [flowsView, setFlowsView] = useState<FlowsView>({ query: '', closed: new Set(), picked: [] })
+  const [treeFilter, setTreeFilter] = useState('')
   const nav = openTab(tab, {})
 
   // The tree follows the canvas: going into a level opens it, and a selected shape is brought into view. It only ever opens rows.
@@ -86,5 +89,5 @@ export function usePanels({ model, view, selectedBox }: { model: Model; view: st
       return next
     })
 
-  return { nav, setTab, navUsed, leave, openPerf, openFailures, toggleTab, closeFailures, closePerf, details, setDetails, navWidth, setNavWidth, detailsWidth, setDetailsWidth, expanded, toggleOpen }
+  return { nav, setTab, navUsed, leave, openPerf, openFailures, toggleTab, closeFailures, closePerf, details, setDetails, navWidth, setNavWidth, detailsWidth, setDetailsWidth, expanded, toggleOpen, flowsView, setFlowsView, treeFilter, setTreeFilter }
 }

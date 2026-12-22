@@ -1,17 +1,18 @@
 import { createHash } from 'node:crypto'
 import { watch } from 'node:fs'
-import { mkdir, readFile } from 'node:fs/promises'
+import type { FSWatcher } from 'node:fs'
+import { mkdir, readFile, stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { extname, join, resolve, sep } from 'node:path'
+import { extname, isAbsolute, join, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { gzip } from 'node:zlib'
-import { splitSketchModelId } from '../core/sketches.ts'
+import { sketchFolder, splitSketchModelId } from '../core/sketches.ts'
 import type { ModelList } from '../core/modellist.ts'
 import type { State } from '../core/state.ts'
 import { jsonBody } from './body.ts'
-import { hasSketch, repoOf, sketchDir, sketchFolderIn } from './sketches.ts'
+import { hasSketch, repoOf, sketchDir } from './sketches.ts'
 import { loadState } from './files.ts'
 import type { History } from './history.ts'
 import { createHistoryApi } from './history-api.ts'
@@ -147,6 +148,56 @@ export type Discovery = { catalog: Catalog; historyFor?: (m: ModelEntry) => Hist
 /** A served model with what the server holds for it: the history API, the pages listening for its changes and the folder watcher. */
 type Host = { served: Served; steps?: HistoryApi; clients: Set<ServerResponse>; close: () => Promise<void> }
 
+/** How often a watched folder is looked at, to see that it is still the one being watched. */
+const SAME_FOLDER_MS = 1000
+
+/** Which folder is at `dir` now, told apart from another one made at the same path later, or undefined when there is none. */
+const folderAt = (dir: string): Promise<string | undefined> => stat(dir, { bigint: true }).then(s => (s.isDirectory() ? `${s.ino}-${s.birthtimeNs}` : undefined), () => undefined)
+
+/**
+ * Calls `changed` when something in the folder `dir` changes, the folder itself going away or coming back included. A watch belongs to the folder it was opened on: once that is deleted
+ * (a branch without it checked out) it says nothing about the one made there later, and on Windows it reports the deletion over and over. So the folder is looked at each second, and
+ * watched again when it is another one.
+ */
+async function watchFolder(dir: string, changed: () => void): Promise<() => void> {
+  let watcher: FSWatcher | undefined
+  let watched: string | undefined
+  let closed = false
+  const stop = () => {
+    watcher?.close()
+    watcher = undefined
+  }
+  const start = () => {
+    try {
+      watcher = watch(dir, { recursive: true }, (_event, name) => {
+        if (name !== null && isAbsolute(name)) return stop() // Windows: the folder itself is gone
+        if (name?.endsWith('.tmp')) return // saveFile's temp files; the rename that follows is reported on its own
+        changed()
+      })
+      watcher.on('error', stop)
+    } catch {
+      watcher = undefined // gone again since it was looked at
+    }
+  }
+  const look = async () => {
+    const now = await folderAt(dir)
+    if (closed || (now === watched && (watcher || now === undefined))) return
+    stop()
+    if (now !== undefined) start()
+    const moved = now !== watched
+    watched = now
+    if (moved) changed()
+  }
+  watched = await folderAt(dir)
+  start()
+  const timer = setInterval(() => void look(), SAME_FOLDER_MS).unref()
+  return () => {
+    closed = true
+    clearInterval(timer)
+    stop()
+  }
+}
+
 /** A served model opened: its folder made if missing so it can be watched, its history looked at, and the page told when the files change. */
 async function openHost(served: Served, gateMs?: number): Promise<Host> {
   const { dir } = served
@@ -156,24 +207,28 @@ async function openHost(served: Served, gateMs?: number): Promise<Host> {
   await steps?.opened() // the first look at a folder, or what changed while nothing was watching, is a step before the first request is answered
   let timer: ReturnType<typeof setTimeout> | undefined
   const recording = new Set<Promise<void>>() // what the watcher has started writing, which close waits for
-  const watcher = watch(dir, { recursive: true }, (_event, name) => {
-    if (name?.endsWith('.tmp')) return // saveFile's temp files; the rename that follows is reported on its own
+  const unwatch = await watchFolder(dir, () => {
     clearTimeout(timer)
     timer = setTimeout(() => {
       const changed = (async () => {
         // A change nobody labelled is recorded before the page hears of it, so the list it then asks for already has the step.
         await steps?.filesChanged().catch(() => undefined)
-        for (const client of clients) client.write('data: changed\n\n')
+        for (const client of [...clients]) {
+          try {
+            client.write('data: changed\n\n')
+          } catch {
+            clients.delete(client)
+          }
+        }
       })()
       recording.add(changed)
       void changed.finally(() => recording.delete(changed))
     }, 100)
   })
-  watcher.on('error', e => console.error(`Stopped watching ${dir} (${e.message}). Restart flowy to get live updates.`))
   return {
     served, steps, clients,
     close: async () => {
-      watcher.close()
+      unwatch()
       clearTimeout(timer)
       await Promise.allSettled(recording)
       steps?.close()
@@ -199,35 +254,60 @@ export async function startServer({ dir, ui, port, history, gateMs, models, disc
   const hosts = new Map<string, Host>()
   const opening = new Map<string, Promise<Host>>()
   let actualPort = 0
+  let closing = false
+
+  /** Closes and forgets a cached host (e.g. a sketch that was deleted on disk). */
+  const evict = async (id: string) => {
+    const pending = opening.get(id)
+    opening.delete(id)
+    const opened = hosts.get(id) ?? (pending ? await pending.catch(() => undefined) : undefined)
+    hosts.delete(id)
+    await opened?.close()
+  }
 
   /** The model's host, opened the first time it is asked for: its folder watched and its history looked at. */
   const open = (served: Served): Promise<Host> => {
+    if (closing) return Promise.reject(new Error('server is closing'))
     let host = opening.get(served.id)
     if (!host) {
       host = openHost(served, gateMs)
       opening.set(served.id, host)
-      void host.then(h => hosts.set(served.id, h), () => opening.delete(served.id))
+      void host.then(h => {
+        if (closing) {
+          opening.delete(served.id)
+          void h.close()
+        } else hosts.set(served.id, h)
+      }, () => opening.delete(served.id))
     }
     return host
   }
   /** The host for `?model=`: the first when it is left out, else a listed one; none when it names nothing. */
   const hostFor = async (asked: string | null): Promise<Host | undefined> => {
+    if (closing) return undefined
     if (asked === null) return await open(first[0])
     const named = first.find(m => m.id === asked)
     if (named) return await open(named)
+    // A sketch can be deleted while the server is running: check before reusing a cached sketch host so a deleted sketch stops watching and returns 404.
+    const sketch = splitSketchModelId(asked)
+    if (sketch) return await sketchHost(asked)
     const opened = opening.get(asked)
     if (opened) return await opened // its history is made once, with the host
     const found = discovery?.catalog.get(asked)
     if (found) return await open({ ...found, history: discovery?.historyFor?.(found) })
-    return await sketchHost(asked)
+    return undefined
   }
-  /** The host of a sketch of a served model, when `asked` names one that is there (as `sketches/<id>`, or as the old `drafts/<id>`). It has a history of its own, apart from its model's. */
+  /** The host of a sketch of a served model, when `asked` names one that is there (as `sketches/<id>`). It has a history of its own, apart from its model's. */
   const sketchHost = async (asked: string): Promise<Host | undefined> => {
     const named = splitSketchModelId(asked)
     if (!named) return undefined
     const owner = await hostFor(named.model === '' ? null : named.model)
-    if (!owner || !hasSketch(owner.served.dir, named.id)) return undefined
-    const folder = sketchFolderIn(owner.served.dir, named.id)
+    if (!owner || !hasSketch(owner.served.dir, named.id)) {
+      if (opening.has(asked) || hosts.has(asked)) await evict(asked)
+      return undefined
+    }
+    const opened = opening.get(asked)
+    if (opened) return await opened
+    const folder = sketchFolder(named.id)
     const where = owner.served.where === '' ? folder : `${owner.served.where}/${folder}`
     const at = sketchDir(owner.served.dir, named.id)
     return await open({ id: asked, name: named.id, where, dir: at, history: sketchHistory?.(at) })
@@ -270,7 +350,7 @@ export async function startServer({ dir, ui, port, history, gateMs, models, disc
           if (req.headers['x-flowy'] !== '1') return send(res, 403, { error: 'missing X-Flowy: 1 header' })
           return await write(dir, req, res, writtenPath(url.pathname.slice('/api/file/'.length)), steps)
         }
-        if (req.method === 'POST' && (url.pathname === '/api/sketches' || url.pathname === '/api/drafts')) { // /api/drafts is the old name
+        if (req.method === 'POST' && url.pathname === '/api/sketches') {
           if (req.headers['x-flowy'] !== '1') return send(res, 403, { error: 'missing X-Flowy: 1 header' })
           return await makeSketch(dir, req, res, asked ?? '') // a page that names no model is on the first, which a sketch id with no model names too
         }
@@ -303,13 +383,14 @@ export async function startServer({ dir, ui, port, history, gateMs, models, disc
   return {
     port: actualPort,
     close: async () => {
+      closing = true
       discovery?.catalog.stop()
-      await Promise.allSettled(opening.values()) // a model still opening has a watcher that would keep the process alive
-      await Promise.all([...hosts.values()].map(host => host.close())) // a step the watcher is writing is finished, so nothing is written after close
       await new Promise<void>(done => {
         server.close(() => done())
         server.closeAllConnections()
       })
+      await Promise.allSettled(opening.values()) // a model still opening has a watcher that would keep the process alive
+      await Promise.all([...hosts.values()].map(host => host.close())) // a step the watcher is writing is finished, so nothing is written after close
     },
   }
 }

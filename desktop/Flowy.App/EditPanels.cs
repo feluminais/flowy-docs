@@ -388,13 +388,14 @@ internal sealed class LineEditor : StackPanel
     private readonly Action _closed;
     private readonly Action<IReadOnlyList<Target>, Action?> _askDelete;
     private readonly Action<string?>? _hover;
+    private readonly Action<string>? _deleted;
     private readonly StackPanel _header = new();
     private readonly StackPanel _rows = new() { Spacing = 12 };
     private readonly List<Row> _live = [];
 
-    public LineEditor(SidePanel owner, string from, string to, EditRun run, Action closed, Action<IReadOnlyList<Target>, Action?> askDelete, Action<string?>? hover = null)
+    public LineEditor(SidePanel owner, string from, string to, EditRun run, Action closed, Action<IReadOnlyList<Target>, Action?> askDelete, Action<string?>? hover = null, Action<string>? deleted = null)
     {
-        (_owner, _from, _to, _run, _closed, _askDelete, _hover) = (owner, from, to, run, closed, askDelete, hover);
+        (_owner, _from, _to, _run, _closed, _askDelete, _hover, _deleted) = (owner, from, to, run, closed, askDelete, hover, deleted);
         Spacing = 12;
         Children.Add(_header);
         Children.Add(_rows);
@@ -509,7 +510,7 @@ internal sealed class LineEditor : StackPanel
             {
                 if (on) _open.Add(open);
                 else _open.Remove(open);
-            }));
+            }, _deleted));
         }
         if (typing is { } t && row.Payloads.GetVisualDescendants().OfType<FieldBox>().FirstOrDefault(f => Equals(f.Tag, t.Key)) is { } again)
         {

@@ -169,7 +169,7 @@ internal static class KeyMap
 
         // Edit mode: E turns it on and off from anywhere; the rest work inside it.
         Do("edit", "E", (p, s) => p.Tap(PhysicalKey.E) && !s.ReadOnly, (_, _, a) => a.ToggleEdit(), Editing("Edit mode on and off")),
-        Do("add", "N", (p, s) => s.Editing && p.Tap(PhysicalKey.N), (_, _, a) => a.Add(), Editing("Add a shape")),
+        Do("add", "N", (p, s) => s.Editing && !s.Recording && p.Tap(PhysicalKey.N), (_, _, a) => a.Add(), Editing("Add a shape")),
         Do("delete", "Delete", (p, s) => s.Editing && p.Key == Key.Delete && p.Plain, (_, _, a) => a.Delete(), Editing("Delete the selected shapes or line")),
         Do("select-all", "Ctrl+A", (p, s) => s.Editing && p.Command && !p.Shift && p.Physical == PhysicalKey.A, (_, _, a) => a.SelectAll(), Editing("Select every shape in this view")),
         Do("redo", "Ctrl+Y  Ctrl+Shift+Z", (p, s) => s.Editing && p.Command && (p.Physical == PhysicalKey.Y || (p.Physical == PhysicalKey.Z && p.Shift)), (_, _, a) => a.Redo(), Editing("Redo")),

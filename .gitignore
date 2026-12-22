@@ -12,4 +12,5 @@ desktop/test-results/
 /coverage/
 .sonarqube/
 browser-tests/results/
+/test-results/
 browser-tests/report/

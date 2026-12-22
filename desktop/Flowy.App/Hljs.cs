@@ -90,9 +90,6 @@ internal sealed class Hljs(TimeSpan load, TimeSpan snippet, TimeSpan pattern)
         }
     }
 
-    /// <summary>Starts the engine on another thread, so the first panel with code does not wait for it. Harmless to call again.</summary>
-    public static void WarmUp() => Task.Run(() => Highlight("{}", "json"));
-
     /// <summary>How long one run of the script may take, counted from the start of each <c>Execute</c> or <c>Invoke</c>; the limit can change between runs.</summary>
     internal sealed class Budget : Constraint
     {

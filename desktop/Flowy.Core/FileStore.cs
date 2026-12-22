@@ -32,7 +32,12 @@ public sealed record FlowListing(List<FlowLocation> Files, List<string> Ignored,
 public static class FileStore
 {
     private static readonly UTF8Encoding NoBom = new(false);
-    private static readonly ConcurrentDictionary<string, object> Locks = new();
+    private static readonly ConcurrentDictionary<string, object> Locks = new(); // one for each file ever saved, which is the files of the models opened
+
+    private static T WithFileLock<T>(string path, Func<T> action)
+    {
+        lock (Locks.GetOrAdd(Path.GetFullPath(path), _ => new object())) return action();
+    }
 
     /// <summary>
     /// The files an edit may write: model.yaml, layout.yaml, flows/&lt;id&gt;.yaml (in a valid folder of flows too) and failures/&lt;id&gt;.yaml with a valid id.
@@ -75,7 +80,9 @@ public static class FileStore
             try
             {
                 files = Directory.EnumerateFiles(Path.Combine(dir, at)).Select(Path.GetFileName).OfType<string>().ToList();
-                folders = Directory.EnumerateDirectories(Path.Combine(dir, at)).Select(Path.GetFileName).OfType<string>().Where(n => !n.StartsWith('.')).ToList();
+                folders = Directory.EnumerateDirectories(Path.Combine(dir, at))
+                    .Where(d => !FolderContainment.IsLink(d))
+                    .Select(Path.GetFileName).OfType<string>().Where(n => !n.StartsWith('.')).ToList();
             }
             catch (Exception e) when (sub != "" && e is IOException or UnauthorizedAccessException)
             {
@@ -133,20 +140,21 @@ public static class FileStore
     public static string? Save(string dir, string rel, string? text, string? expected)
     {
         if (!IsAllowed(rel)) throw new InvalidOperationException($"refusing to write \"{rel}\"");
+        if (text is not null) FileText.RefuseTooBig(rel, text);
         if (!FolderContainment.IsInside(dir, rel)) throw new OpError($"\"{rel}\" {FolderContainment.Outside}");
         var path = Path.Combine(dir, rel);
-        lock (Locks.GetOrAdd(Path.GetFullPath(path), _ => new object()))
+        return WithFileLock(path, () =>
         {
             var (_, version) = Read(dir, rel);
             if (version != expected) throw new VersionConflict(rel, version);
             if (text is null)
             {
                 Retry(() => File.Delete(path));
-                return null;
+                return (string?)null;
             }
             Replace(path, text);
             return Hash(text);
-        }
+        });
     }
 
     /// <summary>
@@ -160,16 +168,17 @@ public static class FileStore
         var rel = FolderLayout.PerfFile(id);
         if (!Names.IsValidId(id)) throw new InvalidOperationException($"refusing to write \"{rel}\"");
         var path = Path.Combine(dir, rel);
-        lock (Locks.GetOrAdd(Path.GetFullPath(path), _ => new object()))
+        return WithFileLock(path, () =>
         {
             var (current, version) = Read(dir, rel);
             if (current is null || version != expected) throw new VersionConflict(rel, version);
             var text = RunCompareText.Set(current, tag);
+            FileText.RefuseTooBig(rel, text);
             Perf.ParseRun(id, text); // never write what can't be played
             if (text == current) return version!;
             Replace(path, text);
             return Hash(text);
-        }
+        });
     }
 
     /// <summary>Puts the text in the file through a temporary one beside it, so a crash leaves the old file or the new one, never half of one.</summary>

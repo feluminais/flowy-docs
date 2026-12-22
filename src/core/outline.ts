@@ -3,6 +3,7 @@
  * by where they play, and the keys that move about the tree. Nothing here draws, so the canvas and the desktop app each draw
  * these rows and agree on what is on them. desktop/Flowy.Core/Outline.cs is a port, and desktop/fixtures/outline.ts keeps the two equal.
  */
+import { plural } from './text.ts'
 import { linkedIds, partnersOf } from './compare.ts'
 import { FILE_KINDS, idOfPath } from './filekinds.ts'
 import type { Problem } from './problem.ts'
@@ -235,8 +236,6 @@ export function outline(model: Model, options: OutlineOptions): Outline {
   }
   return { rows, totals }
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** What a shape row's number says: the shapes right inside it, as the canvas does ("7 inside"), then the flows that play in it at any depth. A flow row has none (it shows its steps). */
 export function rowCount(row: Pick<OutlineRow, 'kind' | 'inside' | 'flows'>): string {

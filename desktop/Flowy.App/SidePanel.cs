@@ -574,7 +574,7 @@ internal sealed class SidePanel : Border
     }
 
     /// <summary>The forms for the connections one line stands for: a label each, and delete.</summary>
-    public void ShowLineEditor(Model model, string view, string from, string to, IReadOnlyList<Problem> problems, EditRun run, Action closed, Action<IReadOnlyList<Target>, Action?> askDelete, string? strand = null, Action<string?>? hover = null)
+    public void ShowLineEditor(Model model, string view, string from, string to, IReadOnlyList<Problem> problems, EditRun run, Action closed, Action<IReadOnlyList<Target>, Action?> askDelete, string? strand = null, Action<string?>? hover = null, Action<string>? deleted = null)
     {
         if (Navigation.ConnectionsOf(model, view, from, to).Count == 0)
         {
@@ -587,7 +587,7 @@ internal sealed class SidePanel : Border
             editor.Update(model, view, problems, strand);
             return;
         }
-        var fresh = new LineEditor(this, from, to, run, closed, askDelete, hover);
+        var fresh = new LineEditor(this, from, to, run, closed, askDelete, hover, deleted);
         fresh.Update(model, view, problems, strand);
         Show(fresh, key);
         _lineEditor = fresh;
@@ -602,7 +602,7 @@ internal sealed class SidePanel : Border
     }
 
     /// <summary>The panel for a flow being recorded or edited. The same flow shown again updates in place.</summary>
-    public void ShowRecorder(Model model, string view, Recording rec, EditRun run, Action<Recording> change, Func<string, string> makeId, Action closed, Action<string> openFlow)
+    public void ShowRecorder(Model model, string view, Recording rec, EditRun run, Action<Recording> change, Func<string, string> makeId, Action closed, Action<string> openFlow, Action<string>? deleted = null)
     {
         var key = rec.Id == "" ? "flow:new" : $"flow:{rec.Id}";
         if (_recorder is { } existing && _shown == key)
@@ -610,15 +610,10 @@ internal sealed class SidePanel : Border
             existing.Update(model, view, rec);
             return;
         }
-        var fresh = new Recorder(this, run, change, makeId, closed, openFlow);
+        var fresh = new Recorder(this, run, change, makeId, closed, openFlow, deleted);
         fresh.Update(model, view, rec);
         Show(fresh, key);
         _recorder = fresh;
-    }
-
-    private void Open(string address)
-    {
-        if (TopLevel.GetTopLevel(this) is { } top) _ = top.Launcher.LaunchUriAsync(new Uri(address));
     }
 }
 

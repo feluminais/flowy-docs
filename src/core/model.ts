@@ -179,7 +179,6 @@ export function getObject(model: Model, id: unknown): FlowyObject | undefined {
   return typeof id === 'string' && id !== ROOT && Object.hasOwn(model.objects, id) ? model.objects[id] : undefined
 }
 
-/** A file that can't be read as a Flowy file. Nothing may be written over it. */
 /**
  * The most a file of the model may hold. Reading one takes about a hundred times its size in memory, so a much bigger file would stall the
  * reader or take it down; the biggest real model file so far is under 40 KB. desktop/Flowy.Core/FileText.cs has the same limit and words.
@@ -190,6 +189,7 @@ export const MAX_FILE_BYTES = 5 * 1024 * 1024
 export const tooBig = (bytes: number): string =>
   `is ${(Math.ceil((bytes * 10) / 1024 / 1024) / 10).toFixed(1)} MB, more than the ${MAX_FILE_BYTES / 1024 / 1024} MB Flowy reads`
 
+/** A file that can't be read as a Flowy file. Nothing may be written over it. */
 export class ParseError extends Error {
   file: string
   line: number | undefined

@@ -8,7 +8,6 @@ A sketch is for what isn't built or decided. It can't change the model, and its 
 - A sketch holds no sketches, and keeps its own history
 - `code` and `links` paths start where the model's do
 - An exported page and the VS Code panel show the model alone
-- An id in both `sketches/` and `drafts/` is the one in `sketches/`
 
 ## What a sketch holds
 

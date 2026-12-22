@@ -22,7 +22,7 @@ import type { ReactNode } from 'react'
 import { ArrowLeft, StepBack, StepForward, ArrowsSplit, ChevronDown, ChevronUp, Close, Columns, GitFork, Help, Autoplay, Pause, Play, Repeat, RepeatStep, Route } from './icons.tsx'
 import { ChannelKey } from './Channels.tsx'
 import { StateKey } from './states.tsx'
-import { usePref } from './store.ts'
+import { readPref, usePref, writePref } from './store.ts'
 import { PathList } from './LaneList.tsx'
 
 /** The icon of a kind of group, in the chip, the bracket and the mark on the canvas. */
@@ -69,7 +69,7 @@ type Props = {
   clock: PlayerClock
   speed: Speed
   onSpeed: (speed: Speed) => void
-  /** Dragging the bar (see usePlayback): hold the player, go to a stop and a fraction of the way through it, let go. */
+  /** Dragging the bar while paused (see usePlayback): go to a stop and a fraction of the way through it. */
   scrub: Scrub
   onStep: (stop: number) => void
   onPlay: () => void
@@ -86,7 +86,7 @@ type Props = {
   inset?: { left: number; right: number }
 }
 
-type Scrub = { start: () => void; to: (stop: number, fraction: number) => void; end: () => void }
+type Scrub = (stop: number, fraction: number) => void
 
 const IN_A_PANE = 'Not while comparing'
 const STILL = 'Nothing moves on this step'
@@ -142,6 +142,12 @@ const branchWords = (rows: LaneRow[]): string => {
 
 const DEFAULT_HEIGHT = 230
 const MIN_BODY_HEIGHT = 56
+/** Where the height the player was dragged to is kept. Double-clicking its edge forgets it. */
+const HEIGHT_KEY = 'flowy.playerHeight'
+const savedHeight = (): number | null => {
+  const height = Number(readPref(HEIGHT_KEY))
+  return Number.isFinite(height) && height > 0 ? height : null
+}
 
 function minPlayerHeight(narrow: boolean): number {
   const chrome = narrow ? 124 : 96
@@ -176,7 +182,7 @@ function stepHint(model: Model, flow: Flow, stop: Stop, index: number, ends: Pla
  */
 function Bar({ model, flow, ends, progress, now, stops, changes, clock, scrub, onStep, onReplay, openBranch, onToggleBranch }: {
   model: Model; flow: Flow; ends: Place[]; progress: Progress; now: number; stops: Stop[]; changes?: Record<number, Change>; clock: PlayerClock; scrub: Scrub
-  onStep: (stop: number) => void; onReplay: () => void; openBranch: number | null; onToggleBranch: (group: number) => void
+  onStep: (stop: number) => void; onReplay: () => void; openBranch: number | null; onToggleBranch: (group: number, anchor: HTMLElement) => void
 }) {
   const bar = useRef<HTMLDivElement>(null)
   useFill(bar, clock, now)
@@ -184,7 +190,7 @@ function Bar({ model, flow, ends, progress, now, stops, changes, clock, scrub, o
   const [hovered, setHovered] = useState<{ stop: number; text: string; left: number } | null>(null)
   const seekTo = (e: ReactPointerEvent<HTMLDivElement>) => {
     const at = cellAt(e.currentTarget, e.clientX, e.clientY)
-    if (at) scrub.to(at.stop, at.fraction)
+    if (at) scrub(at.stop, at.fraction)
   }
   const press = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
@@ -192,8 +198,7 @@ function Bar({ model, flow, ends, progress, now, stops, changes, clock, scrub, o
     if (clock.paused) {
       e.currentTarget.setPointerCapture(e.pointerId)
       dragging.current = true
-      scrub.start()
-      if (at) scrub.to(at.stop, at.fraction)
+      if (at) scrub(at.stop, at.fraction)
     } else if (at) {
       if (at.stop === now) onReplay()
       else onStep(at.stop)
@@ -203,9 +208,7 @@ function Bar({ model, flow, ends, progress, now, stops, changes, clock, scrub, o
     if (dragging.current) seekTo(e)
   }
   const release = () => {
-    if (!dragging.current) return
     dragging.current = false
-    scrub.end()
   }
   const here = progress.cells.find(c => c.stop === now)
   // The cells by where they go, read once: looking each column up in every cell would cost the square of the steps, at every step of a long flow.
@@ -273,9 +276,9 @@ function Bar({ model, flow, ends, progress, now, stops, changes, clock, scrub, o
                   onPointerDown={e => e.stopPropagation()}
                   onClick={e => {
                     e.stopPropagation()
-                    onToggleBranch(part.group)
+                    onToggleBranch(part.group, e.currentTarget)
                   }}>
-                  <GitFork size={11} /><span>{branchWords(rows)}</span><ChevronUp size={10} />
+                  <GitFork size={13} /><span>{branchWords(rows)}</span><ChevronUp size={12} />
                 </button>
               ) : (
                 <span className="bracket">
@@ -429,20 +432,19 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
   const fold = { folded, onFold: () => setFoldPref(folded ? 'open' : 'folded') }
   const body = useRef<HTMLDivElement>(null)
   const section = useRef<HTMLElement>(null)
-  const [userHeight, setUserHeight] = useState<number | null>(null)
+  const [userHeight, setUserHeight] = useState(savedHeight)
   const [flowSourceOpen, setFlowSourceOpen] = useState(true)
-  const [openBranch, setOpenBranch] = useState<number | null>(null)
+  const [openBranch, setOpenBranch] = useState<{ group: number; anchor: HTMLElement } | null>(null)
   const [resizing, setResizing] = useState(false)
-  // Reset per-flow UI state when opening another flow.
+  // Reset per-flow UI state when opening another flow (keeping the reader's dragged height across flows).
   useEffect(() => {
-    setUserHeight(null)
     setFlowSourceOpen(true)
     setOpenBranch(null)
   }, [flow])
   const hasFlowSource = codeRefsOf(flow.code).length > 0
   const narrow = (section.current?.clientWidth ?? 800) < 560
   const minHeight = minPlayerHeight(narrow)
-  const resizeStart = useRef<{ y: number; height: number } | null>(null)
+  const resizeStart = useRef<{ y: number; height: number; now?: number } | null>(null)
   const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !section.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -454,11 +456,17 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
     const parentH = section.current.parentElement?.clientHeight ?? 800
     const maxH = Math.max(minHeight, parentH - 48)
     const next = Math.min(maxH, Math.max(minHeight, resizeStart.current.height - (e.clientY - resizeStart.current.y)))
+    resizeStart.current.now = next
     setUserHeight(next)
   }
   const endResize = () => {
+    if (resizeStart.current?.now !== undefined) writePref(HEIGHT_KEY, String(Math.round(resizeStart.current.now)))
     resizeStart.current = null
     setResizing(false)
+  }
+  const resetHeight = () => {
+    writePref(HEIGHT_KEY, undefined)
+    setUserHeight(null)
   }
   // Back plays the step again, and a second click soon after goes to the step before; on a step that doesn't move it goes there at once.
   const lastBack = useRef(-Infinity)
@@ -474,14 +482,14 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
     : userHeight !== null
       ? { height: Math.max(userHeight, minHeight), minHeight }
       : { minHeight: Math.max(DEFAULT_HEIGHT, minHeight) }
-  const branchRows = openBranch !== null && openBranch < progress.brackets.length && progress.brackets[openBranch].kind === 'branch'
-    ? laneRows(progress, openBranch, stop)
+  const branchRows = openBranch !== null && openBranch.group < progress.brackets.length && progress.brackets[openBranch.group].kind === 'branch'
+    ? laneRows(progress, openBranch.group, stop)
     : null
   return (
     <section className="player" aria-live="polite" ref={section} style={{ ...(inset && { left: inset.left, right: inset.right }), ...heightStyle }}>
       {!folded && (
-        <div className={`player-sash${resizing ? ' drag' : ''}`} role="separator" aria-orientation="horizontal" aria-label="Resize flow player"
-          onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={endResize} />
+        <div className={`player-sash${resizing ? ' drag' : ''}`} role="separator" aria-orientation="horizontal" aria-label="Resize flow player" title="Drag to resize, double-click to reset"
+          onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={endResize} onPointerCancel={endResize} onDoubleClick={resetHeight} />
       )}
       {trail && onBack && <button className="trail" onClick={onBack}><ArrowLeft size={14} />Back to “{trail.name}”, step {trail.step}</button>}
       <Chips flow={flow} stop={stop} count={stops.length} caption={caption} kind={here.kind} progress={progress} compare={compare} legend={legend} grouped={grouped} onLegend={toggleLegend} fold={fold} />
@@ -501,7 +509,7 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
           <span className="same-width"><span className={showsPause ? undefined : 'ghost'} aria-hidden={!showsPause}>Pause</span><span className={showsPause ? 'ghost' : undefined} aria-hidden={showsPause}>Play</span></span>
         </button>
         <button disabled={stop === stops.length - 1} onClick={() => onStep(stop + 1)}><StepForward size={16} /><span className="word">Next</span></button>
-        <Bar model={model} flow={flow} ends={ends} progress={progress} now={stop} stops={stops} changes={changes} clock={clock} scrub={scrub} onStep={onStep} onReplay={onReplay} openBranch={openBranch} onToggleBranch={g => setOpenBranch(cur => cur === g ? null : g)} />
+        <Bar model={model} flow={flow} ends={ends} progress={progress} now={stop} stops={stops} changes={changes} clock={clock} scrub={scrub} onStep={onStep} onReplay={onReplay} openBranch={openBranch?.group ?? null} onToggleBranch={(g, anchor) => setOpenBranch(cur => cur?.group === g ? null : { group: g, anchor })} />
         <button aria-label="Autoplay" aria-pressed={autoplay} title="Autoplay (A)" onClick={onAutoplay}><Autoplay size={16} /></button>
         <button aria-label="Repeat" aria-pressed={repeat} disabled={!moving || autoplay} title={!moving ? STILL : autoplay ? 'Autoplay is on' : repeat ? 'Repeating: plays again after a rest' : 'Repeat: play again after a rest'} onClick={onRepeat}><RepeatStep size={16} /></button>
         <div className="speed" role="group" aria-label="Speed" title="Speed (S)">
@@ -510,7 +518,7 @@ export function Player({ model, flow, stops, stop, ends, caption, progress, mark
         <button disabled={onStop === undefined} title={onStop === undefined ? 'Close the comparison to stop' : undefined} onClick={onStop}><Close size={16} /><span className="word">Stop</span></button>
       </div>
       {compare?.open && compare.picker}
-      {branchRows && <PathList rows={branchRows} onPick={onStep} onClose={() => setOpenBranch(null)} />}
+      {branchRows && openBranch && <PathList rows={branchRows} anchor={openBranch.anchor} onPick={onStep} onClose={() => setOpenBranch(null)} />}
     </section>
   )
 }

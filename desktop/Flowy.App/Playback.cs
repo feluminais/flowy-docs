@@ -172,17 +172,7 @@ internal sealed class Playback
     /// <summary>The step (and replay) as the clock knows it: a new key is a new step to play.</summary>
     private string KeyOf(string flowId, int index) => $"{flowId}:{index}:{_replays}";
 
-    private bool _wasOn; // whether it was playing when the bar was taken hold of
-
-    /// <summary>The bar is taken hold of: the player stands still while it is dragged.</summary>
-    public void ScrubStart()
-    {
-        _wasOn = ShowsPause;
-        _hooks.Clock.Pause();
-        _hooks.Redraw();
-    }
-
-    /// <summary>The bar is dragged to <paramref name="fraction"/> of the way through stop <paramref name="stop"/>: the reader goes to the stop, and the clock to the moment once the stop's motion says how long it is.</summary>
+    /// <summary>The bar of a paused player is dragged to <paramref name="fraction"/> of the way through stop <paramref name="stop"/>: the reader goes to the stop, and the clock to the moment once the stop's motion says how long it is.</summary>
     public void ScrubTo(int stop, double fraction)
     {
         if (Head is null || _hooks.Where() is not { } at) return;
@@ -193,14 +183,14 @@ internal sealed class Playback
         _hooks.Redraw();
     }
 
-    /// <summary>The bar is let go of: it carries on if it was playing, else the player stays paused where it was dragged to.</summary>
-    public void ScrubEnd()
+    /// <summary>Raised when the reader picks a playback speed.</summary>
+    public event Action<double>? SpeedChanged;
+
+    /// <summary>Restores the remembered playback speed before a flow plays.</summary>
+    public void RestoreSpeed(double speed)
     {
-        if (!_wasOn) return;
-        _wasOn = false;
-        Resume();
-        _hooks.Redraw();
-        ArmAuto();
+        _hooks.Clock.SetRate(speed);
+        PlayerClock.Kept = speed;
     }
 
     /// <summary>Plays at <paramref name="speed"/>, and keeps it for the canvases that come after while the app runs. The caller draws.</summary>
@@ -208,6 +198,7 @@ internal sealed class Playback
     {
         _hooks.Clock.SetRate(speed);
         PlayerClock.Kept = speed;
+        SpeedChanged?.Invoke(speed);
         _hooks.Redraw();
     }
 

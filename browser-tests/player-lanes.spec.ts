@@ -78,7 +78,7 @@ test('A branch of twenty lanes keeps the bar one height, with no dots', async ({
   await expect(box(page)).toContainText('Path 1 of 20')
   await expect(box(page).locator('.lane-dots')).toHaveCount(0)
   expect(Math.abs((await bar(page).boundingBox())!.height - six)).toBeLessThanOrEqual(1)
-  expect(six).toBeLessThanOrEqual(48) // a box and its words, as a repeat has
+  expect(six).toBeLessThanOrEqual(56) // a box and its clickable path button, one row however many paths
 })
 
 test('A flow that is only a branch fills the bar with its box', async ({ page }) => {
@@ -95,8 +95,14 @@ test('The branch button opens the list of flow paths', async ({ page }) => {
   await openAt(page, 'six', 3)
   await expect(player(page)).toContainText('The card is declined')
   await expect(pick(page)).toContainText('Path 2 of 6')
+  const playerBefore = (await player(page).boundingBox())!.height
+  const btnBox = (await pick(page).boundingBox())!
+  expect(btnBox.height).toBeGreaterThanOrEqual(22)
   await pick(page).click()
   await expect(list(page).getByRole('option')).toHaveCount(6)
+  expect(Math.abs((await player(page).boundingBox())!.height - playerBefore)).toBeLessThanOrEqual(1)
+  const listBox = (await list(page).boundingBox())!
+  expect(listBox.y + listBox.height).toBeLessThanOrEqual(btnBox.y)
   await expect(list(page).getByRole('option', { selected: true })).toContainText('The card is declined')
   await expect(list(page).getByRole('option').first()).toContainText('2 steps')
   await expect(list(page).getByRole('option').nth(1)).toContainText('1 step')

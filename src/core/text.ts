@@ -24,3 +24,6 @@ export const plainNumber = (v: unknown): number | undefined => {
 
 /** Whether a value says nothing: not text, or only whitespace. The other side of hasText. */
 export const blank = (v: unknown): boolean => !hasText(v)
+
+/** How many of a thing there are, in words: "1 flow", "3 flows", or with a plural of its own, "2 analyses". */
+export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`

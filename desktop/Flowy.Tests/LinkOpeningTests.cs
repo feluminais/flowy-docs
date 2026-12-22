@@ -36,6 +36,16 @@ public class LinkOpeningTests
         Assert.Equal(0, process.ExitCode);
     }
 
+    [Theory]
+    [InlineData("tools/Thing.app", true, LinkKind.ShowInFolder)] // opening it would start the program
+    [InlineData("tools/setup.pkg", true, LinkKind.ShowInFolder)]
+    [InlineData("tools", true, LinkKind.Folder)]
+    [InlineData("tools/Thing.app", false, LinkKind.Folder)] // only a Mac makes programs of folders
+    public void A_folder_that_a_Mac_would_run_is_shown_in_its_folder(string path, bool mac, LinkKind kind)
+    {
+        Assert.Equal(kind, LinkOpening.FolderKind(path, mac));
+    }
+
     [Fact]
     public void A_web_address_opens_in_the_browser()
     {

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { serveModel, systems } from './serve.ts'
+import { atRest } from './waits.ts'
 
 // What a reader gets from the canvas and the navigator without the picture: names for connections, regions and the current level, the nesting of folders, which flow a pair
 // mark compares with, a state key whose marks are drawn small, and a view fitted to the room beside the open navigator. Over Plum.
@@ -92,12 +93,11 @@ test('opening the navigator fits the view beside it, and closing it fits the who
 test('a view you have zoomed stays where you put it when the navigator opens', async ({ page }) => {
   await open(page, '')
   await page.getByRole('button', { name: 'Zoom in' }).click()
-  await page.waitForTimeout(400)
   const viewport = () => page.locator('.react-flow__viewport').getAttribute('style')
-  const before = await viewport()
+  const before = await atRest(page, viewport)
   await page.getByRole('button', { name: /^Explorer/ }).click()
-  await page.waitForTimeout(400)
-  expect(await viewport()).toBe(before)
+  await expect(page.getByRole('complementary', { name: 'Navigator' })).toBeVisible()
+  expect(await atRest(page, viewport)).toBe(before)
 })
 
 test('opening Details fits the view beside it, and closing it fits the window again, unless you moved the view', async ({ page }) => {
@@ -151,4 +151,17 @@ test('the lines of a pair side by side are named by their place, visited by Tab 
   } finally {
     await s.close()
   }
+})
+
+test('the search of the Flows list and the filter of the tree are still there after a look at another tab', async ({ page }) => {
+  await open(page, '#ordering')
+  const tab = (name: RegExp) => page.getByRole('button', { name }).first()
+  await tab(/^Flows/).click()
+  await page.getByLabel('Find a flow').fill('refund')
+  await tab(/^Explorer/).click()
+  await page.getByLabel('Filter the tree').fill('pricing')
+  await tab(/^Flows/).click()
+  await expect(page.getByLabel('Find a flow')).toHaveValue('refund')
+  await tab(/^Explorer/).click()
+  await expect(page.getByLabel('Filter the tree')).toHaveValue('pricing')
 })

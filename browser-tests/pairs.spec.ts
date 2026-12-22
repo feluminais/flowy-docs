@@ -7,6 +7,7 @@ import { modelFiles } from '../src/core/modelfiles.ts'
 import { startServer } from '../src/node/server.ts'
 import { shop } from '../test/fixtures.ts'
 import { serveModel, systems } from './serve.ts'
+import { atRest, frames } from './waits.ts'
 
 // The setting that makes a pair of shapes one line or a line for each connection, in the browser, over the small shop: the two drawn tiles of the Overview in edit mode, and the
 // label field a drag opens where each connection has a line of its own.
@@ -180,7 +181,7 @@ test('a pair eases out to spread over about 160 ms when a line of it is picked, 
     await page.locator('.react-flow__node').first().waitFor()
     const second = await middleOf(page, 2)
     await watchOuterLine(page)
-    await page.waitForTimeout(100)
+    await frames(page)
     await page.mouse.click(second.x, second.y)
     await expect(page.locator('.lane-pill')).toHaveCount(3)
     await settled(page)
@@ -215,10 +216,10 @@ test('with reduced motion a pair snaps to spread and back in one frame', async (
     await page.locator('.react-flow__node').first().waitFor()
     const second = await middleOf(page, 2)
     await watchOuterLine(page)
-    await page.waitForTimeout(100)
+    await frames(page)
     await page.mouse.click(second.x, second.y)
     await expect(page.locator('.lane-pill')).toHaveCount(3)
-    await page.waitForTimeout(400)
+    await frames(page, 25) // as long as the lines would take to move
     const seen = await seenSoFar(page)
     expect(new Set(seen).size).toBe(2) // where it was, and where it went: never anywhere between
   } finally {
@@ -330,12 +331,11 @@ test('the labels of a pair with many lines sit in rows beside their lines, none 
     await page.goto(s.url)
     await page.locator('.react-flow__node').filter({ hasText: 'A' }).first().click()
     await expect(page.locator('.lane-pill').first()).toBeVisible()
-    await page.waitForTimeout(500) // the pair spreads over 160 ms
-    const { pills, a, b } = await page.evaluate(() => {
+    const { pills, a, b } = await atRest(page, () => page.evaluate(() => { // the pair spreads first
       const box = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom } }
       const nodes = [...document.querySelectorAll('.react-flow__node')]
       return { pills: [...document.querySelectorAll('.lane-pill')].map(box), a: box(nodes[0]), b: box(nodes[1]) }
-    })
+    }))
     expect(pills.length).toBeGreaterThanOrEqual(4) // those that find no room are left out; the panel lists every line
     for (const p of pills) {
       expect(p.top).toBeGreaterThanOrEqual(Math.min(a.bottom, b.bottom) - 1)
@@ -359,13 +359,12 @@ test('the 7 lines of a pair in a short gap are all labelled, and the labels are 
     await page.goto(s.url)
     await page.locator('.react-flow__node').filter({ hasText: 'A' }).first().click()
     await expect(page.locator('.lane-pill').first()).toBeVisible()
-    await page.waitForTimeout(900) // the pair spreads, and the camera pans once it has
-    const { pills, panel } = await page.evaluate(() => ({
-      pills: [...document.querySelectorAll('.lane-pill')].map(el => el.getBoundingClientRect().right),
-      panel: document.querySelector('.panel')?.getBoundingClientRect().left ?? Infinity,
-    }))
-    expect(pills).toHaveLength(7) // every line has its label
-    for (const right of pills) expect(right, 'a label stops short of the details panel').toBeLessThanOrEqual(panel)
+    // The pair spreads, and the camera pans once it has: then every line has its label, and none runs under the details panel.
+    await expect.poll(() => page.evaluate(() => {
+      const panel = document.querySelector('.panel')?.getBoundingClientRect().left ?? Infinity
+      const pills = [...document.querySelectorAll('.lane-pill')].map(el => el.getBoundingClientRect().right)
+      return { labels: pills.length, underThePanel: pills.filter(right => right > panel).length }
+    })).toEqual({ labels: 7, underThePanel: 0 })
   } finally {
     await s.close()
   }

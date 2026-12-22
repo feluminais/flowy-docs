@@ -216,7 +216,7 @@ internal sealed class FlowsView : Grid
         button.Classes.Add("flowrow");
         button.Classes.Set("current", f.Id == _current);
         button.Tag = "flow:" + f.Id;
-        ToolTip.SetTip(button, Views.NameOf(_model!, f.View ?? Names.Root));
+        ToolTip.SetTip(button, $"{f.Name}\n{Views.NameOf(_model!, f.View ?? Names.Root)}"); // a long name is cut off on the row
         AutomationProperties.SetName(button, f.Name);
         button.Click += (_, _) => Opened?.Invoke(f);
         // The row opens the flow; the Compare button beside it is a control of its own, so neither takes the other's click.

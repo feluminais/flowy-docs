@@ -81,50 +81,24 @@
     <Setter Property="StrokeDashArray" Value="3,3" />
   </Style>
   <Style Selector="Button.legendbutton.on Path.btnicon"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
-  <!-- A branch's flow paths: clean indicator dot in the path list (filled for the active path, hollow ring for others). -->
-  <Style Selector="Border.lanedot"><Setter Property="BorderBrush" Value="{DynamicResource MutedBrush}" /></Style>
-  <Style Selector="Border.lanedot.on"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /><Setter Property="Background" Value="{DynamicResource AccentBrush}" /></Style>
-  <!-- Clickable branch path picker directly on the progress bar. -->
+  <!-- Clickable branch path picker directly on the progress bar: opens a floating context window. -->
   <Style Selector="Button.branchpick">
-    <Setter Property="Padding" Value="4,1" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="CornerRadius" Value="4" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Cursor" Value="Hand" />
-  </Style>
-  <Style Selector="Button.branchpick:pointerover /template/ ContentPresenter, Button.branchpick.on /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
-  <Style Selector="Button.branchpick:pointerover TextBlock, Button.branchpick.on TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
-  <Style Selector="Button.branchpick:pointerover Path.chipicon, Button.branchpick.on Path.chipicon"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
-  <!-- The lane chip: the lane on show on the tint, which opens the list of every lane above the strip. -->
-  <Style Selector="Button.lanechip">
-    <Setter Property="Padding" Value="8,1" />
-    <Setter Property="MinHeight" Value="0" />
-    <Setter Property="CornerRadius" Value="99" />
+    <Setter Property="Padding" Value="8,3" />
+    <Setter Property="MinHeight" Value="24" />
+    <Setter Property="CornerRadius" Value="5" />
     <Setter Property="Background" Value="{DynamicResource AccentTintBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource FgBrush}" />
-    <Setter Property="FontSize" Value="12" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-  <Style Selector="Button.lanechip:pointerover /template/ ContentPresenter, Button.lanechip.on /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
-  <Style Selector="Button.lanechip:pointerover TextBlock.lanename, Button.lanechip.on TextBlock.lanename"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
-  <Style Selector="Border.lanelist">
-    <Setter Property="Background" Value="{DynamicResource BoxBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}" />
     <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Foreground" Value="{DynamicResource FgBrush}" />
+    <Setter Property="Cursor" Value="Hand" />
   </Style>
-  <Style Selector="Button.lanerow">
-    <Setter Property="Height" Value="32" />
-    <Setter Property="Padding" Value="8,0" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="VerticalContentAlignment" Value="Center" />
+  <Style Selector="Button.branchpick Path.chipicon"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Button.branchpick:pointerover /template/ ContentPresenter, Button.branchpick.on /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentTintBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
   </Style>
-  <Style Selector="Button.lanerow:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource HoverBrush}" /></Style>
-  <Style Selector="Button.lanerow.on /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentTintBrush}" /></Style>
-  <Style Selector="Button.lanerow.on TextBlock"><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <Style Selector="Button.branchpick:pointerover TextBlock, Button.branchpick.on TextBlock"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}" /></Style>
+  <Style Selector="Button.branchpick:pointerover Path.chipicon, Button.branchpick.on Path.chipicon"><Setter Property="Stroke" Value="{DynamicResource AccentBrush}" /></Style>
   <!-- The cells of the player's progress bar take the colour of the change their steps carry. -->
   <Style Selector="Border.seg.chg-new, Border.seg.chg-removed, Border.seg.chg-changed"><Setter Property="BorderThickness" Value="1" /></Style>
   <Style Selector="Border.seg.chg-new"><Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Style>

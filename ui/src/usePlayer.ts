@@ -106,23 +106,12 @@ export function usePlayback({ playing, setPlaying, flow, stops, stopIndex, stepK
     if (autoplay && stopIndex > 0) setPlaying({ ...playing, step: 0 })
     else replay()
   }
-  // Dragging the bar: it holds the player while the pointer is down and goes to the step and the moment under it; letting go carries on if it was playing.
-  const wasOn = useRef<boolean | undefined>(undefined)
-  const scrub = {
-    start: () => {
-      wasOn.current = showsPause
-      clock.pause()
-    },
-    to: (stop: number, fraction: number) => {
-      if (!playing || !flow) return
-      const at = Math.max(0, Math.min(stop, stops.length - 1))
-      if (at !== stopIndex) stepTo(at)
-      clock.seekFraction(fraction, stepKeyOf(playing.flow, at, replays))
-    },
-    end: () => {
-      if (wasOn.current) resume()
-      wasOn.current = undefined
-    },
+  /** The bar of a paused player is dragged to `fraction` of the way through stop `stop`: the reader goes to the step and the clock to the moment. */
+  const scrub = (stop: number, fraction: number) => {
+    if (!playing || !flow) return
+    const at = Math.max(0, Math.min(stop, stops.length - 1))
+    if (at !== stopIndex) stepTo(at)
+    clock.seekFraction(fraction, stepKeyOf(playing.flow, at, replays))
   }
   /** A moment back or on (100 ms of player time), while paused. */
   const nudge = (by: -1 | 1) => {

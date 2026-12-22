@@ -141,3 +141,12 @@ test('state is sent with a tag, and answered 304 while the page already holds it
   assert.equal(changed.status, 200)
   assert.notEqual(changed.headers.get('etag'), tag)
 })
+
+test('a folder of hundreds of flows is parsed once: reading it again hands out the same flows', async t => {
+  const dir = await folder(t)
+  const ids = Array.from({ length: 600 }, (_, i) => `f${i}`)
+  await Promise.all(ids.map(id => writeFile(join(dir, 'flows', `${id}.yaml`), FLOW)))
+  const first = (await loadDir(dir)).model.flows
+  const again = (await loadDir(dir)).model.flows
+  assert.equal(ids.filter(id => first[id] !== undefined && first[id] === again[id]).length, ids.length)
+})

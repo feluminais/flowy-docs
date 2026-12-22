@@ -94,7 +94,7 @@ export async function applyWrite(dir: string, method: string, rel: string, body:
 }
 
 /**
- * `POST /api/sketches { id, name }` (and `/api/drafts`, its old name) makes an empty sketch of the model folder `dir` and answers with its served id, `model` being the folder's own
+ * `POST /api/sketches { id, name }` makes an empty sketch of the model folder `dir` and answers with its served id, `model` being the folder's own
  * (see sketchModelId). A sketch holds no sketches, so a sketch folder refuses it.
  */
 export async function applyNewSketch(dir: string, model: string, body: unknown): Promise<Answer> {
@@ -103,6 +103,11 @@ export async function applyNewSketch(dir: string, model: string, body: unknown):
   if (!isSketchId(id)) return { status: 400, body: { error: 'the body needs "id": lowercase letters, digits and dashes, not starting with a dash' } }
   if (modelOfSketch(dir) !== undefined) return { status: 400, body: { error: "a sketch can't hold sketches" } }
   if (hasSketch(dir, id)) return { status: 409, body: { error: `there is a sketch "${id}" already` } }
-  await createSketch(dir, id, newSketch(emptyModel(), { name: name.trim() }))
+  try {
+    await createSketch(dir, id, newSketch(emptyModel(), { name: name.trim() }))
+  } catch (e) {
+    if (e instanceof OutsideFolder) return { status: 400, body: { error: e.message } }
+    throw e
+  }
   return { status: 201, body: { id: sketchModelId(model, id) } }
 }

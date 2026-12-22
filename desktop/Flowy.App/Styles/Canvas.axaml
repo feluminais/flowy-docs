@@ -26,7 +26,7 @@
   </Style>
   <Style Selector=":is(Grid).box Path.glow">
     <Setter Property="IsVisible" Value="False" />
-    <Setter Property="Stroke" Value="#402563eb" />
+    <Setter Property="Stroke" Value="{DynamicResource GlowBrush}" />
     <Setter Property="StrokeThickness" Value="7" />
     <Setter Property="StrokeJoin" Value="Round" />
   </Style>
@@ -210,6 +210,14 @@
   </Style>
   <Style Selector=":is(Grid).box.stated.state-stopped Path.icon, :is(Grid).box.stated.state-stopping Path.icon, :is(Grid).box.stated.state-restarting Path.icon">
     <Setter Property="Stroke" Value="{DynamicResource ExternalBrush}" />
+  </Style>
+  <!-- Edit mode: marquee selection box and connection rubber-band line follow the theme accent. -->
+  <Style Selector="Border.marquee">
+    <Setter Property="Background" Value="{DynamicResource AccentTintBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+  </Style>
+  <Style Selector="Line.rubber">
+    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
   </Style>
   <!-- Edit mode: the dot under a box to draw a connection from. -->
   <Style Selector=":is(Grid).box Ellipse.handle">

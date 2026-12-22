@@ -1,3 +1,4 @@
+import { reducedMotion } from './reducedmotion.ts'
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, Ref } from 'react'
 import { ReactFlow } from '@xyflow/react'
@@ -31,8 +32,6 @@ const nodeTypes = { box: Box, frame: Frame }
 const edgeTypes = { line: Line }
 const NO_LINES: LineTraffic[] = [] // and no traffic, so the panel's key is not rebuilt for it
 const NO_PROBLEMS: Problem[] = []
-
-const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** What the keys of the Performance tab reach in a pane: the same steps its slider and buttons take, on this pane's run alone. */
 export type RunPaneHandle = {

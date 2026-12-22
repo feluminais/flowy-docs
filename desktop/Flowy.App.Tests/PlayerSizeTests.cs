@@ -518,7 +518,7 @@ public class PlayerSizeTests
     }
 
     [AvaloniaFact]
-    public void Resizing_persists_within_the_flow_and_resets_when_reopened()
+    public void Resizing_persists_across_flows_and_resets_on_reset()
     {
         var (temp, window, reader) = Open();
         using var _ = temp;
@@ -536,7 +536,33 @@ public class PlayerSizeTests
 
         reader.Play("retry", 0);
         Settle(window);
+        Assert.InRange(reader.Card.Bounds.Height, 338, 342);
+
+        reader.Card.ResetHeight();
+        Settle(window);
         Assert.InRange(reader.Card.Bounds.Height, defaultHeight - 2, defaultHeight + 2);
+    }
+
+    [AvaloniaFact]
+    public void The_height_the_player_was_dragged_to_is_told_and_a_reader_starts_at_it()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        var told = new List<double?>();
+        reader.PlayerHeightPicked += told.Add;
+        reader.RestorePlayerHeight(340);
+        reader.Play("checkout", 0);
+        Settle(window);
+        Assert.InRange(reader.Card.Bounds.Height, 338, 342);
+
+        var sash = reader.Card.GetVisualDescendants().OfType<Border>().First(b => b.Classes.Contains("playersash"));
+        var from = sash.TranslatePoint(new Point(40, 5), window)!.Value;
+        window.MouseDown(from, MouseButton.Left);
+        window.MouseMove(from.WithY(from.Y - 30));
+        window.MouseUp(from.WithY(from.Y - 30), MouseButton.Left);
+        Settle(window);
+        Assert.InRange(Assert.Single(told)!.Value, 368, 372);
+        Assert.InRange(reader.Card.Bounds.Height, 368, 372);
     }
 
     [AvaloniaFact]

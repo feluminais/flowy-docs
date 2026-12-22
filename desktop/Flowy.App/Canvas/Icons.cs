@@ -46,8 +46,6 @@ internal static class Icons
     public const string Search = "M0 0m21 21-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0";
     // The three kinds of group: a repeat, a branch (one of several lanes) and parallel lanes.
     public const string Repeat = "M0 0m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M0 0m7 22-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3";
-    /// <summary>Repeat with a 1 inside: the player's Repeat, which plays the one step again (Lucide's repeat-1). Plain <see cref="Repeat"/> is a repeat group.</summary>
-    public const string RepeatStep = "M0 0m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M0 0m7 22-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3M11 10h1v4";
     public const string GitFork = "M9 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9M12 12v3";
     public const string ArrowsSplit = "M16 3h5v5M8 3H3v5M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3M0 0m15 9 6-6";
 

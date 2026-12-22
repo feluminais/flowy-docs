@@ -34,6 +34,10 @@
   background: var(--bg);
   color-scheme: light dark;
 }
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  color: var(--fg);
+}
 /* The system's dark colours, unless a host (VS Code) says light. A host that says dark gets the same ones below: keep the two in step. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
@@ -497,9 +501,10 @@ svg { flex: none; }
 .progress .stretch { display: grid; min-width: 0; }
 .progress .grp { display: flex; flex-direction: column; gap: 3px; margin: -6px 5px 0; padding: 6px 6px 4px; outline: 1px solid var(--line); outline-offset: -1px; border-radius: 6px; } /* an outline, not a border: a border's width rounds on a scaled screen and pushes the box's line off the plain ones' */
 .progress .grp.maybe { outline-style: dashed; outline-color: var(--muted); }
-/* Clickable branch flow path selector right on the progress bar. */
-.player-buttons .bracket.branch-pick, .bracket.branch-pick { border: 0; border-radius: 4px; background: none; padding: 1px 4px; min-height: 0; height: auto; line-height: 1.2; font: inherit; font-size: 10.5px; color: var(--muted); cursor: pointer; }
-.player-buttons .bracket.branch-pick:hover, .player-buttons .bracket.branch-pick[aria-expanded='true'], .bracket.branch-pick:hover, .bracket.branch-pick[aria-expanded='true'] { background: var(--tint); color: var(--accent); }
+/* Clickable branch flow path selector right on the progress bar: opens a floating context window. */
+.player-buttons .bracket.branch-pick, .bracket.branch-pick { box-sizing: border-box; border: 1px solid var(--line); border-radius: 5px; background: var(--tint); padding: 2px 8px; min-height: 24px; height: auto; line-height: 1.2; gap: 5px; font: inherit; font-size: 12px; font-weight: 500; color: var(--fg); cursor: pointer; }
+.player-buttons .bracket.branch-pick > svg, .bracket.branch-pick > svg { color: var(--accent); }
+.player-buttons .bracket.branch-pick:hover, .player-buttons .bracket.branch-pick[aria-expanded='true'], .bracket.branch-pick:hover, .bracket.branch-pick[aria-expanded='true'] { border-color: var(--accent); background: var(--tint); color: var(--accent); }
 .progress .runs { display: grid; gap: 2px 3px; }
 .progress .cell { position: relative; height: 4px; border-radius: 2px; background: var(--line); transform-origin: center; }
 .progress .cell::after { content: ''; position: absolute; inset: -5px 0; } /* a strip four pixels high is hard to point at: its hover text comes from a taller one */
@@ -530,16 +535,9 @@ svg { flex: none; }
 .legend dt { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .legend dd { margin: 0 0 6px 19px; color: var(--muted); }
 .legend div:last-child dd { margin-bottom: 0; }
-/* Many lanes: three rows of tabs and half of a fourth, then they scroll (the cut row says there are more). */
-/* The lane chip of a stop in a branch, and the list of every lane it opens above the player. */
-.lane-chip { min-width: 0; max-width: min(100%, 320px); padding: 0 8px; border: 0; border-radius: 99px; background: var(--tint); color: var(--fg); font: inherit; font-size: 12px; cursor: pointer; }
-.lane-chip:hover, .lane-chip[aria-expanded='true'] { color: var(--accent-ink); }
-.lane-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.lane-chip svg { flex: none; }
-.lane-chip .lane-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lane-chip .lane-of { flex: none; color: var(--muted); }
+/* Context window listing every flow path of a branch, anchored directly above its progress-bar button. */
 .lane-list {
-  position: absolute; bottom: calc(100% + 8px); left: 16px; z-index: 6; width: min(340px, calc(100% - 32px)); max-height: calc(8 * 32px + 8px); overflow-y: auto;
+  position: fixed; z-index: 40; min-width: 220px; width: max-content; max-width: min(340px, calc(100vw - 16px)); max-height: calc(8 * 32px + 8px); overflow-y: auto;
   margin: 0; padding: 4px; box-sizing: border-box; list-style: none; border: 1px solid var(--line); border-radius: 10px; background: var(--box); color: var(--fg); font-weight: 400; box-shadow: 0 6px 20px #0003;
 }
 .lane-list li { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; cursor: pointer; outline: 0; }
@@ -1321,7 +1319,7 @@ details.payload .payload-body { display: grid; gap: 8px; margin: 6px 0 4px 20px;
 details.payload .code-snippet { min-width: 0; }
 details.payload .code-block, .dot-card .code-block { max-height: 240px; overflow: auto; }
 .payload-form .payload-body { margin-left: 0; }
-.panel .refused { color: var(--warn); margin: 0; }
+.panel .refused { color: var(--warn-fg); margin: 0; }
 .player details.payload { margin-top: 4px; }
 .code-block, .panel pre.code-block { margin: 0; font: 12.5px/1.55 ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace; tab-size: 4; white-space: pre; overflow-wrap: normal; }
 .code-block code, .panel .code-block code { padding: 0; background: none; font: inherit; }
@@ -1489,7 +1487,7 @@ details.payload .code-block, .dot-card .code-block { max-height: 240px; overflow
 .compare-note .note-actions { flex: 0 1 auto; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px; margin-left: auto; }
 .compare-note .note-confirm { margin-right: 6px; color: var(--muted); font-size: 13px; }
 .compare-note .note-confirm b { color: var(--fg); font-weight: 600; }
-.compare-note .note-confirm.warn { color: var(--warn); }
+.compare-note .note-confirm.warn { color: var(--warn-fg); }
 .compare-note button, .draft-ask button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; min-height: 30px; padding: 0 10px;
   border: 0; border-radius: 6px; background: none; color: var(--fg); line-height: 1; cursor: pointer;

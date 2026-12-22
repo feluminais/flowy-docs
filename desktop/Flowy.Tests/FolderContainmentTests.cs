@@ -214,4 +214,46 @@ public class FolderContainmentTests
         // a folder whose name starts the same is not inside it
         Assert.False(FolderContainment.IsInside(dir, "../flowy-other/a.yaml"));
     }
+
+    [DirectoryLinkFact]
+    public void A_sketches_folder_that_is_a_link_outside_is_ignored_and_refuses_create()
+    {
+        using var temp = new TempDir();
+        temp.Write("flowy/model.yaml", "objects:\n  a: { type: actor, name: A }\n");
+        var secret = temp.Write("outside/secret/model.yaml", "name: Secret\nobjects: {}\nconnections: []\n");
+        var dir = Path.Combine(temp.Dir, "flowy");
+        var outside = Path.Combine(temp.Dir, "outside");
+        LinkMaker.ToDirectory(Path.Combine(dir, "sketches"), outside);
+
+        Assert.False(Sketches.Has(dir, "secret"));
+        Assert.Empty(Sketches.List(dir));
+        var thrown = Assert.Throws<OpError>(() => Sketches.Create(dir, "Escape"));
+        Assert.Contains("points outside the folder", thrown.Message);
+        Assert.False(Directory.Exists(Path.Combine(outside, "escape")));
+        Assert.True(File.Exists(secret));
+    }
+
+    [DirectoryLinkFact]
+    public void LinkOpening_allows_in_repo_links_when_the_repo_root_is_a_link()
+    {
+        using var temp = new TempDir();
+        temp.Write("real-repo/docs/guide.md", "# Guide\n");
+        var linkedRoot = Path.Combine(temp.Dir, "linked-repo");
+        LinkMaker.ToDirectory(linkedRoot, Path.Combine(temp.Dir, "real-repo"));
+        LinkMaker.ToDirectory(Path.Combine(temp.Dir, "real-repo", "alias"), Path.Combine(temp.Dir, "real-repo", "docs"));
+
+        var located = LinkOpening.Locate(linkedRoot, "alias/guide.md");
+        Assert.NotNull(located);
+        Assert.EndsWith("guide.md", located, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void FolderWatcher_dispose_ignores_late_overflow_faults()
+    {
+        using var temp = new TempDir();
+        var watcher = new FolderWatcher(temp.Dir);
+        watcher.Dispose();
+        var ex = Record.Exception(() => watcher.Fault(new InternalBufferOverflowException("late")));
+        Assert.Null(ex);
+    }
 }

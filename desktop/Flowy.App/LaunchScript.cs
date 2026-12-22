@@ -31,8 +31,8 @@ internal sealed class LaunchScript
 
     public async Task RunAsync(LaunchOptions options)
     {
-        // Let the first layout happen, so the camera knows the canvas's size before it is asked to move.
-        await Task.Delay(150);
+        // Wait for the first layout pass, so the camera knows the canvas's size before it is asked to move.
+        await WaitForLayoutAsync();
         Apply(options);
         if (options.Shot is not { } shot) return;
         // On the dispatcher's clock rather than Task.Delay's, so the picture is taken when asked even while an animation is running.
@@ -45,6 +45,35 @@ internal sealed class LaunchScript
             else Save(shot, scale);
             _window.Close();
         }, wait, DispatcherPriority.Render);
+    }
+
+    /// <summary>Whether the window has its size, and the reader too when it is in the window: with no folder open there is only the welcome page, and the reader never gets one.</summary>
+    private bool LaidOut() => _window.Bounds is { Width: > 0, Height: > 0 } && (TopLevel.GetTopLevel(Reader) is null || Reader.Bounds is { Width: > 0, Height: > 0 });
+
+    private Task WaitForLayoutAsync()
+    {
+        if (LaidOut()) return Task.CompletedTask;
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Check(object? s, EventArgs e)
+        {
+            if (LaidOut())
+            {
+                _window.LayoutUpdated -= Check;
+                _window.Closed -= OnClosed;
+                Dispatcher.UIThread.Post(() => ready.TrySetResult(), DispatcherPriority.Loaded);
+            }
+        }
+        void OnClosed(object? s, EventArgs e)
+        {
+            _window.LayoutUpdated -= Check;
+            _window.Closed -= OnClosed;
+            ready.TrySetResult();
+        }
+        _window.LayoutUpdated += Check;
+        _window.Closed += OnClosed;
+        _window.UpdateLayout();
+        Check(null, EventArgs.Empty);
+        return ready.Task;
     }
 
     internal void Apply(LaunchOptions options)

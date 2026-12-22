@@ -2,7 +2,7 @@ namespace Flowy.Core;
 
 /// <summary>
 /// Whether a path in a model folder stays in it once links are followed. A cloned repo can make <c>flows/</c> or <c>flows/x.yaml</c> a symbolic link or a junction to
-/// somewhere else, and reading or writing through it would show or change files that are not part of the model. The same rule as src/node/files.ts: the real path of
+/// somewhere else, and reading or writing through it would show or change files that are not part of the model. The same rule as src/node/places.ts: the real path of
 /// the file (of its nearest existing parent when it isn't there yet) must be inside the real path of the folder. A link that points elsewhere inside the folder is fine,
 /// and so is a folder that was itself opened through a link.
 /// </summary>
@@ -12,7 +12,20 @@ public static class FolderContainment
     public const string Outside = "points outside the folder";
 
     // Windows and macOS file systems ignore case by default, Linux ones don't.
-    private static StringComparison Comparison => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    internal static StringComparison Comparison => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    /// <summary>Whether <paramref name="path"/> itself is a symbolic link or a junction.</summary>
+    public static bool IsLink(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
 
     // Windows stops at 63 links in a path, Linux at 40. A longer chain is a loop or an attack, and either way not inside.
     private const int MaxLinks = 40;
@@ -31,7 +44,7 @@ public static class FolderContainment
     /// The path with every link in it followed, including the ones above the last part. The parts after the first one that doesn't exist are kept as written. Null when the
     /// links go round in a circle.
     /// </summary>
-    private static string? RealPath(string path)
+    internal static string? RealPath(string path)
     {
         var full = Path.GetFullPath(path);
         var current = Path.GetPathRoot(full)!;

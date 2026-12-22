@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Flowy.Core;
@@ -115,19 +116,28 @@ public class PlayerLaneTests
         Assert.InRange(Bar(reader.Card).Bounds.Height, six - 1, six + 1);
     }
 
+    private static List<Button> FlyoutRows(PlayerCard card) =>
+        card.OpenBranchFlyout?.Content is ScrollViewer { Content: Panel list }
+            ? [.. list.Children.OfType<Button>().Where(b => b.Classes.Contains("lanerow"))]
+            : [];
+
     [AvaloniaFact]
-    public void The_branch_button_opens_the_flow_paths_list_and_a_row_goes_to_its_first_step()
+    public void The_branch_button_opens_a_context_window_without_growing_the_player_and_a_row_goes_to_its_first_step()
     {
         var (temp, window, reader) = Open();
         using var _ = temp;
         reader.Play("six", 3);
         Settle(window);
         Assert.Contains("The card is declined", Words(reader.Card));
+        var heightBefore = reader.Card.Bounds.Height;
         var pick = Named(reader.Card, "Flow paths")!;
         Assert.Contains("Path 2 of 6", Words(pick));
+        Assert.True(pick.Bounds.Height >= 22, $"Branch button should be comfortably clickable, got {pick.Bounds.Height}px");
         Click(pick);
         Settle(window);
-        var rows = Classed(reader.Card, "lanerow").OfType<Button>().ToList();
+        Assert.Equal(heightBefore, reader.Card.Bounds.Height, 1);
+        Assert.Empty(Classed(reader.Card, "lanerow")); // lives in the floating context window, not inside the player strip
+        var rows = FlyoutRows(reader.Card);
         Assert.Equal(6, rows.Count);
         Assert.Contains("2 steps", Words(rows[0]));
         Assert.Contains("1 step", Words(rows[1]));
@@ -135,7 +145,7 @@ public class PlayerLaneTests
         Click(rows[3]);
         Settle(window);
         Assert.Contains("Step 6 of 9", Words(reader.Card));
-        Assert.Empty(Classed(reader.Card, "lanerow"));
+        Assert.Null(reader.Card.OpenBranchFlyout);
         Assert.Contains("Path 4 of 6", Words(Named(reader.Card, "Flow paths")!));
     }
 
@@ -148,10 +158,10 @@ public class PlayerLaneTests
         Settle(window);
         Click(Named(reader.Card, "Flow paths")!);
         Settle(window);
-        Assert.NotEmpty(Classed(reader.Card, "lanerow"));
+        Assert.NotNull(reader.Card.OpenBranchFlyout);
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Settle(window);
-        Assert.Empty(Classed(reader.Card, "lanerow"));
+        Assert.Null(reader.Card.OpenBranchFlyout);
         Assert.True(reader.Card.IsVisible);
         Assert.Contains("Step 4 of 9", Words(reader.Card));
     }

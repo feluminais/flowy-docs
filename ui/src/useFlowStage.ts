@@ -1,3 +1,4 @@
+import { reducedMotion } from './reducedmotion.ts'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { Flow, Model, Step } from '../../src/core/model.ts'
 import { animationOf, beatsFor, followsLanding } from '../../src/core/animation.ts'
@@ -97,7 +98,7 @@ export function useFlowStage({ model, view, flow, playing, replays, recording, c
   useLayoutEffect(() => {
     const before = last.current
     const jump = before !== undefined && playing !== undefined && (before.flow !== playing.flow || Math.abs(before.stop - stopIndex) > 1)
-    parts.set(stepKey, plans, { jump, still: matchMedia('(prefers-reduced-motion: reduce)').matches })
+    parts.set(stepKey, plans, { jump, still: reducedMotion() })
     last.current = stepKey === '' || playing === undefined ? undefined : { flow: playing.flow, stop: stopIndex }
   }, [parts, stepKey, planned])
   // Every step of the stop that moves, with where it lands in this view. A step the view can't show doesn't move. Its dots say what its payloads are called.

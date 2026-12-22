@@ -13,7 +13,7 @@ export function DocTabs({ name, of, where }: { name: string; of: string | undefi
   const [tabs, setTabs] = useState(() => withTab(readTabs(), here))
   useEffect(() => {
     setTabs(now => withTab(now, here))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `here` is new each render; these are what it is made of
+    // `here` is new each render; these are what it is made of.
   }, [id, name, of, where])
   useEffect(() => saveTabs(tabs), [tabs])
   // Going to another tab loads another page: this one notes where it was left, which is what its tab goes back to.

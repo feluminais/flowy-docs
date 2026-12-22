@@ -87,6 +87,7 @@ internal sealed class FailuresTab
             Choose(id, null);
             _reader.Refresh();
         };
+        _panel.Deleted += text => _reader.ShowNotice(text, 0, () => _ = _reader.UndoAsync());
         _panel.ModePicked += SelectMode;
         // One filter, as the browser keeps it: pressing a band leaves the list of shapes, and pressing Not analysed lets go of the band.
         _panel.BandPicked += band =>

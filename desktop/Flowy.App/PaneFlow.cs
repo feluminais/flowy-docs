@@ -41,9 +41,7 @@ internal sealed class PaneFlow
         _player.Autoplay += _playback.ToggleAuto;
         _player.Clock = _canvas.Clock;
         _player.Speed += _playback.SetSpeed;
-        _player.ScrubStart += _playback.ScrubStart;
         _player.ScrubTo += _playback.ScrubTo;
-        _player.ScrubEnd += _playback.ScrubEnd;
         _player.Replay += _playback.Replay;
     }
 

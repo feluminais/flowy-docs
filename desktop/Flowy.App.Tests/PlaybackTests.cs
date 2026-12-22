@@ -318,12 +318,11 @@ public class PlaybackTests
     }
 
     [Fact]
-    public void Dragging_the_bar_holds_the_player_goes_to_the_moment_and_lets_go_as_it_was()
+    public void Dragging_the_bar_goes_to_the_moment_and_the_player_stays_paused()
     {
         var rig = new Rig();
         rig.Playback.Begin("order", 0, out _);
-        rig.Playback.ScrubStart();
-        Assert.True(rig.Playback.Paused);
+        rig.Clock.Pause(); // the bar is dragged only while the player is paused
         rig.Playback.ScrubTo(2, 0.5);
         Assert.Equal(2, rig.Playback.Head!.Step);
         rig.Playback.Begin("order", 2, out _); // the reader draws the stop
@@ -331,19 +330,6 @@ public class PlaybackTests
         Assert.Equal(500, rig.Clock.Elapsed);
         rig.Playback.ScrubTo(2, 0.25);
         Assert.Equal(250, rig.Clock.Elapsed);
-        rig.Playback.ScrubEnd();
-        Assert.False(rig.Playback.Paused);
-    }
-
-    [Fact]
-    public void Dragging_the_bar_while_paused_stays_paused_when_let_go()
-    {
-        var rig = new Rig { Moving = true };
-        rig.Playback.Begin("order", 0, out _);
-        rig.Playback.TogglePlay();
-        rig.Playback.ScrubStart();
-        rig.Playback.ScrubTo(0, 0.5);
-        rig.Playback.ScrubEnd();
         Assert.True(rig.Playback.Paused);
     }
 
@@ -357,11 +343,10 @@ public class PlaybackTests
         rig.Moving = false;
         rig.Playback.Settled(key);
         Assert.False(rig.Playback.ShowsPause);
-        rig.Playback.ScrubStart();
+        rig.Clock.Pause();
         rig.Playback.ScrubTo(0, 0.5);
-        rig.Playback.ScrubEnd();
         rig.Moving = true;
-        rig.Playback.TogglePlay(); // it stayed paused there, as it had played out
+        rig.Playback.TogglePlay();
         Assert.False(rig.Playback.Begin("order", 0, out _)); // the same play: it carries on
         Assert.True(rig.Playback.ShowsPause);
         var before = rig.Redraws;
@@ -392,9 +377,9 @@ public class PlaybackTests
         rig.Moving = false;
         rig.Playback.Settled(key);
         Assert.Equal(MotionMath.Gap, rig.Waits[^1].Milliseconds);
-        rig.Playback.ScrubStart();
+        rig.Playback.TogglePlay();
         rig.Playback.ScrubTo(0, 0.5); // back to the middle of its motion
-        rig.Playback.ScrubEnd();
+        rig.Playback.TogglePlay();
         Assert.Equal(500 + MotionMath.Gap, rig.Waits[^1].Milliseconds); // the rest of the motion, then the rest before the next
     }
 }

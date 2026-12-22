@@ -108,9 +108,6 @@ internal sealed class CompareView : Grid
         else Target.Fit();
     }
 
-    /// <summary>The run with this key, for a comparison of runs.</summary>
-    public PaneRun? RunOf(string key) => _runs.GetValueOrDefault(key);
-
     /// <summary>Stops every run's ramp, where it is: the comparison is closed, or another tab is in front of it, and nothing should keep drawing behind.</summary>
     public void StopRamps()
     {

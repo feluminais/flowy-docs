@@ -123,8 +123,10 @@ internal sealed class AnalysisForm : StackPanel
     private readonly FieldBox _about;
     private readonly TextChooser _scope;
     private readonly Button _delete = new();
+    private string _label = "";
+    private int _modeCount;
 
-    public AnalysisForm(string id, EditRun run)
+    public AnalysisForm(string id, EditRun run, Action<string>? deleted = null)
     {
         _id = id;
         Spacing = 12;
@@ -133,7 +135,13 @@ internal sealed class AnalysisForm : StackPanel
         _scope = new TextChooser("Scope", 2, v => run(d => EditOps.UpdateAnalysis(d, id, scope: v)), 150);
         _delete.Classes.Add("danger");
         _delete.HorizontalAlignment = HorizontalAlignment.Left;
-        _delete.Click += async (_, _) => await run(d => EditOps.DeleteAnalysis(d, id));
+        _delete.Click += async (_, _) =>
+        {
+            var label = string.IsNullOrEmpty(_label) ? id : _label;
+            var count = _modeCount;
+            if (await run(d => EditOps.DeleteAnalysis(d, id)))
+                deleted?.Invoke(count > 0 ? $"Deleted {label} and its {count} mode{(count == 1 ? "" : "s")}." : $"Deleted {label}.");
+        };
         Children.Add(_name);
         Children.Add(_about);
         Children.Add(_scope.View);
@@ -145,6 +153,8 @@ internal sealed class AnalysisForm : StackPanel
     public void Update(Model model)
     {
         if (!model.Failures.TryGetValue(_id, out var a)) return;
+        _label = a.Name;
+        _modeCount = a.Modes.Count;
         _name.Sync(a.Name);
         _about.Sync(a.About ?? "");
         List<(string, string)> scopes = [("", "Overview"), .. model.Objects.Keys.Where(o => Views.IsView(model, o)).Select(o => (o, Failures.ShapeName(model, o)))];
@@ -306,7 +316,7 @@ internal sealed class ModeForm : StackPanel
     /// <summary>The reader pressed Show it: the flow's id, and the step it names.</summary>
     public event Action<string, int?>? FlowShown;
 
-    public ModeForm(string analysis, string id, EditRun run)
+    public ModeForm(string analysis, string id, EditRun run, Action<string>? deleted = null)
     {
         (_analysis, _id, _run) = (analysis, id, run);
         Spacing = 12;
@@ -348,7 +358,10 @@ internal sealed class ModeForm : StackPanel
         var delete = new Button { HorizontalAlignment = HorizontalAlignment.Left };
         delete.Classes.Add("danger");
         Chrome.Fill(delete, Icons.Trash, "Delete mode");
-        delete.Click += async (_, _) => await run(d => EditOps.DeleteMode(d, analysis, id));
+        delete.Click += async (_, _) =>
+        {
+            if (await run(d => EditOps.DeleteMode(d, analysis, id))) deleted?.Invoke("Deleted failure mode.");
+        };
 
         _shapeRow.Children.Add(_shape.View);
         _lineRow.Children.Add(_from.View);
@@ -392,12 +405,6 @@ internal sealed class ModeForm : StackPanel
     internal TextChooser Part => _kind;
 
     internal IReadOnlyDictionary<string, TextChooser> Ratings => _ratings;
-
-    internal TextChooser StatusChooser => _status;
-
-    internal IReadOnlyList<string> AffectsNow => _affects;
-
-    internal TextChooser AffectsAdd => _affectsAdd;
 
     internal Task<bool> Press(string key, string id) => _ratings[key].View.Choose(id);
 

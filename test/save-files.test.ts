@@ -56,3 +56,16 @@ test('saveFiles puts back the files already written when a later write fails, an
   assert.equal(existsSync(join(root, 'flows/fresh.yaml')), false)
   assert.equal(existsSync(join(root, 'notes.txt')), false)
 })
+
+test('saveFiles writes nothing when one of the files would be too big to read', async t => {
+  const { root, read } = await setup(t)
+  await assert.rejects(
+    saveFiles(root, [
+      { rel: 'model.yaml', text: 'new model\n', expected: hashText('old model\n') },
+      { rel: 'layout.yaml', text: 'x'.repeat(5 * 1024 * 1024 + 1), expected: hashText('old layout\n') },
+    ]),
+    /layout\.yaml: is 5\.1 MB, more than the 5 MB Flowy reads$/,
+  )
+  assert.equal(await read('model.yaml'), 'old model\n')
+  assert.equal(await read('layout.yaml'), 'old layout\n')
+})

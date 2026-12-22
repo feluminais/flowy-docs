@@ -193,4 +193,15 @@ public class FolderLoaderTests
         Assert.Equal("flows/billing/oops.yaml", e.File);
         Assert.Equal("\"tags\" must be a list of words", e.Reason);
     }
+
+    [Fact]
+    public void A_folder_of_hundreds_of_flows_is_parsed_once()
+    {
+        using var temp = new TempDir();
+        temp.Write("flowy/model.yaml", "objects:\n  a: { type: actor, name: A }\n");
+        for (var i = 0; i < 600; i++) temp.Write($"flowy/flows/f{i}.yaml", Flow);
+        var first = FolderLoader.Load(Path.Combine(temp.Dir, "flowy")).Model.Flows;
+        var again = FolderLoader.Load(Path.Combine(temp.Dir, "flowy")).Model.Flows;
+        Assert.Equal(600, first.Keys.Count(id => ReferenceEquals(first[id], again[id])));
+    }
 }

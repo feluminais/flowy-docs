@@ -138,7 +138,6 @@
     "withoutStep"
   ],
   "sketches": [
-    "LEGACY_DRAFTS_FOLDER",
     "SKETCHES_FOLDER",
     "isSketchId",
     "sketchFolder",
@@ -169,8 +168,7 @@
     "loadReport",
     "loadRuns",
     "missingPaths",
-    "pointsOutside",
-    "realPlace",
+    "refuseTooBig",
     "saveFile",
     "saveFiles",
     "saveProblems",
@@ -193,14 +191,18 @@
     "findModels",
     "scanModels"
   ],
+  "src/node/places": [
+    "pointsOutside",
+    "realPlace",
+    "staysInside"
+  ],
   "src/node/sketches": [
     "hasSketch",
     "listSketches",
     "modelOfSketch",
     "nameOfModel",
     "repoOf",
-    "sketchDir",
-    "sketchFolderIn"
+    "sketchDir"
   ],
   "states": [
     "isStateName",
@@ -222,7 +224,8 @@
   ],
   "text": [
     "isMap",
-    "own"
+    "own",
+    "plural"
   ],
   "ui/src/compare": [
     "changeAt",

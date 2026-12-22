@@ -27,6 +27,7 @@ export function RangeSlider({ value, min, max, label, text, onMove, onTouch }: {
   const move = useRef(onMove)
   move.current = onMove
   const pending = useRef<{ frame: number; timer: ReturnType<typeof setTimeout> }>(undefined)
+  const unlisten = useRef<() => void>(undefined)
   const flush = () => {
     if (!pending.current) return
     cancelAnimationFrame(pending.current.frame)
@@ -35,11 +36,13 @@ export function RangeSlider({ value, min, max, label, text, onMove, onTouch }: {
     move.current(latest.current)
   }
   useEffect(() => () => {
+    unlisten.current?.()
     if (!pending.current) return
     cancelAnimationFrame(pending.current.frame)
     clearTimeout(pending.current.timer)
   }, [])
   const release = () => {
+    unlisten.current?.()
     flush() // the last place the thumb was at is told before it lets go
     setHeld(undefined)
   }
@@ -48,8 +51,16 @@ export function RangeSlider({ value, min, max, label, text, onMove, onTouch }: {
       onKeyDown={e => { if (MOVING_KEYS.has(e.key)) onTouch?.() }} // not on focus: Tab through it, or a focus put there by the page, is not a choice of dial
       onPointerDown={() => {
         onTouch?.()
-        window.addEventListener('pointerup', release, { once: true })
-        window.addEventListener('pointercancel', release, { once: true })
+        unlisten.current?.()
+        const onUp = () => release()
+        const clear = () => {
+          window.removeEventListener('pointerup', onUp)
+          window.removeEventListener('pointercancel', onUp)
+          if (unlisten.current === clear) unlisten.current = undefined
+        }
+        unlisten.current = clear
+        window.addEventListener('pointerup', onUp)
+        window.addEventListener('pointercancel', onUp)
       }}
       onKeyUp={release}
       onBlur={release}

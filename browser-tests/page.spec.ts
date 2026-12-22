@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
+import { atRest, layout } from './waits.ts'
 
 // What no unit test sees: the built page in a real browser. The checks are about things that cost fixes in this project's history
 // (shapes and labels printed over each other, a page wider than its window, text nobody can read in the dark theme, a script error on
@@ -30,7 +31,7 @@ async function open(page: Page, route: string, theme: (typeof THEMES)[number]) {
   await page.emulateMedia({ colorScheme: theme })
   await page.goto(route)
   await page.locator('.react-flow__node').first().waitFor()
-  await page.waitForTimeout(800) // the view fits itself and the first motion settles
+  await atRest(page, layout(page)) // the view fits itself
   return reported
 }
 
@@ -122,7 +123,7 @@ test.describe('Esc goes back', () => {
     await page.keyboard.press('z')
     await expect.poll(level).toMatch(/^(#root)?$/)
     await page.keyboard.press('Escape')
-    await page.waitForTimeout(600)
+    await page.waitForTimeout(600) // longer than a zoom to another level
     expect(await level()).toMatch(/^(#root)?$/)
   })
 })

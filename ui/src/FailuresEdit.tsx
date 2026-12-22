@@ -52,11 +52,16 @@ export function NewAnalysis({ model, run, onMade }: { model: Model; run: SaveEdi
 }
 
 /** The analysis itself: its name, About and Scope, and deleting it with its modes. */
-export function AnalysisForm({ model, id, run }: { model: Model; id: string; run: SaveEdit }) {
+export function AnalysisForm({ model, id, run, onDelete }: { model: Model; id: string; run: SaveEdit; onDelete?: (text: string) => void }) {
   const a: Analysis = model.failures[id]
   const save = (changes: { name?: string; about?: string; scope?: string }) => run(m => updateAnalysis(m, id, changes))
   const scopes: [string, string][] = [['', 'Overview'], ...Object.keys(model.objects).filter(o => isView(model, o)).map((o): [string, string] => [o, partName(model, { on: o })])]
   const count = Object.keys(a.modes).length
+  const remove = () => {
+    const label = a.name || id
+    const text = count > 0 ? `Deleted ${label} and its ${count} mode${count === 1 ? '' : 's'}.` : `Deleted ${label}.`
+    void run(m => deleteAnalysis(m, id)).then(saved => saved && onDelete?.(text))
+  }
   return (
     <details className="about">
       <summary>Edit analysis</summary>
@@ -64,7 +69,7 @@ export function AnalysisForm({ model, id, run }: { model: Model; id: string; run
         <Field label="Name" value={a.name} onSave={name => save({ name })} />
         <Field label="About" value={a.about ?? ''} multiline onSave={about => save({ about })} />
         <Choice label="Scope" value={a.scope && a.scope !== 'root' ? a.scope : ''} options={scopes} onSave={scope => save({ scope })} />
-        <button className="danger" onClick={() => void run(m => deleteAnalysis(m, id))}><Trash size={16} />Delete analysis and its {count} mode{count === 1 ? '' : 's'}</button>
+        <button className="danger" onClick={remove}><Trash size={16} />Delete analysis and its {count} mode{count === 1 ? '' : 's'}</button>
       </div>
     </details>
   )
@@ -109,7 +114,7 @@ export function AddMode({ model, analysisId, preset, run, onAdded, onCancel }: {
 }
 
 /** Every field of the picked mode. */
-export function ModeForm({ model, analysisId, modeId, runs, run }: { model: Model; analysisId: string; modeId: string; runs: Record<string, LoadRun>; run: SaveEdit }) {
+export function ModeForm({ model, analysisId, modeId, runs, run, onDelete }: { model: Model; analysisId: string; modeId: string; runs: Record<string, LoadRun>; run: SaveEdit; onDelete?: (text: string) => void }) {
   const m: Mode = model.failures[analysisId].modes[modeId]
   const save = (changes: ModeChanges) => run(model2 => updateMode(model2, analysisId, modeId, changes))
   const text = (label: string, key: 'mode' | 'effect' | 'cause' | 'owner' | 'step', multiline = false) => (
@@ -171,7 +176,7 @@ export function ModeForm({ model, analysisId, modeId, runs, run }: { model: Mode
       <Choice label="Run" value={m.run ?? ''} options={runList} onSave={r => save({ run: r })} />
       <Field label="More (Markdown)" value={m.description ?? ''} multiline onSave={description => save({ description })} />
       <SourceField code={m.code} onSave={code => run(model2 => setCode(model2, { analysis: analysisId, mode: modeId }, code))} />
-      <button className="danger" onClick={() => void run(model2 => deleteMode(model2, analysisId, modeId))}><Trash size={16} />Delete mode</button>
+      <button className="danger" onClick={() => void run(model2 => deleteMode(model2, analysisId, modeId)).then(saved => saved && onDelete?.('Deleted failure mode.'))}><Trash size={16} />Delete mode</button>
     </div>
   )
 }

@@ -120,7 +120,7 @@ internal static class PayloadEdit
     /// under (<paramref name="offLine"/>) and then out of the model; when another line or a step still names it, the refusal says which. <paramref name="open"/> and
     /// <paramref name="toggled"/> keep it open across a rebuild. Each field's <see cref="Control.Tag"/> names it, so the focus can be put back (see <see cref="FieldKey"/>).
     /// </summary>
-    public static Control Form(Model model, string id, EditRun run, Func<EditDoc, EditDoc> offLine, bool open = false, Action<bool>? toggled = null)
+    public static Control Form(Model model, string id, EditRun run, Func<EditDoc, EditDoc> offLine, bool open = false, Action<bool>? toggled = null, Action<string>? deleted = null)
     {
         var p = Payloads.Of(model).GetValueOrDefault(id) ?? [];
         var name = p.GetValueOrDefault("name") as string;
@@ -154,7 +154,7 @@ internal static class PayloadEdit
         {
             // The op runs off the UI thread, so the refusal is kept and said here, where the button is, once the run is back: who still names it.
             string? why = null;
-            await run(d =>
+            var saved = await run(d =>
             {
                 try
                 {
@@ -168,6 +168,7 @@ internal static class PayloadEdit
             });
             refused.Text = why;
             refused.IsVisible = why is not null;
+            if (saved) deleted?.Invoke($"Deleted payload {(string.IsNullOrEmpty(name) ? id : name)}.");
         };
         body.Children.Add(delete);
         body.Children.Add(refused);

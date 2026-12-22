@@ -80,6 +80,7 @@ internal sealed class Recorder : StackPanel
     private readonly Func<string, string> _makeId;
     private readonly Action _closed;
     private readonly Action<string> _openFlow;
+    private readonly Action<string>? _deleted;
     private readonly StackPanel _head = new() { Spacing = 12 };
     private readonly StackPanel _compare = new() { Spacing = 8 };
     private string _compareSignature = "";
@@ -105,9 +106,9 @@ internal sealed class Recorder : StackPanel
 
     /// <param name="makeId">The id for a new flow with this name, one that no flow has yet.</param>
     /// <param name="openFlow">Opens another flow's form (a tile of Compared by).</param>
-    public Recorder(SidePanel owner, EditRun run, Action<Recording> change, Func<string, string> makeId, Action closed, Action<string> openFlow)
+    public Recorder(SidePanel owner, EditRun run, Action<Recording> change, Func<string, string> makeId, Action closed, Action<string> openFlow, Action<string>? deleted = null)
     {
-        (_owner, _run, _change, _makeId, _closed, _openFlow) = (owner, run, change, makeId, closed, openFlow);
+        (_owner, _run, _change, _makeId, _closed, _openFlow, _deleted) = (owner, run, change, makeId, closed, openFlow, deleted);
         Spacing = 16;
         Children.Add(_head);
         Children.Add(_steps);
@@ -156,10 +157,6 @@ internal sealed class Recorder : StackPanel
     internal Chooser GroupKind(string id) => _cards.First(c => c.Id == id).Kind;
 
     internal FieldBox? GroupTimes(string id) => _cards.First(c => c.Id == id).Times;
-
-    internal FieldBox? GroupUntil(string id) => _cards.First(c => c.Id == id).Until;
-
-    internal FieldBox GroupText(string id) => _cards.First(c => c.Id == id).Text;
 
     internal Button GroupRemove(string id) => _cards.First(c => c.Id == id).Remove;
 
@@ -367,7 +364,12 @@ internal sealed class Recorder : StackPanel
             Chrome.Fill(delete, Icons.Trash, "Delete flow");
             delete.Click += async (_, _) =>
             {
-                if (await _run(d => EditOps.DeleteFlow(d, rec.Id))) _closed();
+                var label = string.IsNullOrEmpty(flow.Name) ? rec.Id : flow.Name;
+                if (await _run(d => EditOps.DeleteFlow(d, rec.Id)))
+                {
+                    _deleted?.Invoke($"Deleted {label}.");
+                    _closed();
+                }
             };
             _buttons.Children.Add(delete);
         }

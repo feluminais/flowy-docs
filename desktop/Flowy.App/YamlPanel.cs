@@ -104,6 +104,14 @@ internal sealed class YamlPanel : Grid
         Draw();
     }
 
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _cancelRead?.Invoke();
+        _cancelRead = null;
+        _reads++;
+    }
+
     /// <summary>
     /// Reads the files off the UI thread: a folder of hundreds of files must not freeze the window. The files already on show stay until the new ones are in; a read
     /// that a newer one overtook is dropped.
@@ -186,10 +194,13 @@ internal sealed class YamlPanel : Grid
             _gutterBlock.Margin = new Thickness(-4, (b.Start - 1) * Row, 0, 0);
         }
         // The shape's lines come into view a third of the way down; a new file without them starts at the top. Placed once the text is laid out,
-        // when the height it is seen at is known.
+        // when the height it is seen at is known, before the first painted frame so there is no visible jump from line 1.
         if (block is not null || newFile)
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                _text.Offset = new Vector(0, block is { } at ? Math.Max(0, (at.Start - 1) * Row - _text.Viewport.Height / 3) : 0), Avalonia.Threading.DispatcherPriority.Loaded);
+            {
+                _text.UpdateLayout();
+                _text.Offset = new Vector(0, block is { } at ? Math.Max(0, (at.Start - 1) * Row - _text.Viewport.Height / 3) : 0);
+            }, Avalonia.Threading.DispatcherPriority.Render);
     }
 
     /// <summary>Draws the first <see cref="_limit"/> lines of the open file, and under them a button for the next page while there are more.</summary>

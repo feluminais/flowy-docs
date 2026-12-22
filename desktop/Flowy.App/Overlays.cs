@@ -134,9 +134,10 @@ internal sealed class ShortcutsCard : Border
         Classes.Add("card");
         HorizontalAlignment = HorizontalAlignment.Center;
         VerticalAlignment = VerticalAlignment.Top;
-        MaxWidth = 440;
+        MaxWidth = 480;
         Margin = new Thickness(16, 12);
         var column = new StackPanel { Spacing = 4 };
+        Grid.SetIsSharedSizeScope(column, true); // the keys of every group share a column as wide as the widest of them
         column.Children.Add(new TextBlock { Text = "Keyboard shortcuts", FontSize = 17, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 0, 32, 0) });
         foreach (var group in Enum.GetValues<HelpGroup>())
             if (KeyMap.Shows(group, state)) AddGroup(column, IconOf(group), KeyMap.Title(group), KeyMap.Rows(group));
@@ -163,12 +164,12 @@ internal sealed class ShortcutsCard : Border
         var heading = Chrome.Section(icon, title);
         heading.Margin = new Thickness(2, 12, 0, 4);
         into.Children.Add(heading);
-        var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(new GridLength(170)), new ColumnDefinition(GridLength.Star)], RowSpacing = 6, ColumnSpacing = 14 };
+        var grid = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "keys" }, new ColumnDefinition(GridLength.Star)], RowSpacing = 6, ColumnSpacing = 14 };
         for (var i = 0; i < keys.Count; i++)
         {
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             var key = KeyCaps.Of(keys[i].Key); // two spaces between keys that do the same thing: each is its own cap
-            var what = new TextBlock { Text = keys[i].What, TextWrapping = TextWrapping.Wrap };
+            var what = new SelectableTextBlock { Text = keys[i].What, TextWrapping = TextWrapping.Wrap };
             Grid.SetRow(key, i);
             Grid.SetRow(what, i);
             Grid.SetColumn(what, 1);

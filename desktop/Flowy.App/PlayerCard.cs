@@ -59,10 +59,8 @@ internal sealed class PlayerCard : Border
     public event Action? Autoplay;
     /// <summary>Back on a step that moves: the step plays again from its start.</summary>
     public event Action? Replay;
-    /// <summary>The bar is taken hold of, dragged to a stop and a fraction of the way through it, and let go of (see <see cref="Playback.ScrubStart"/>).</summary>
-    public event Action? ScrubStart;
+    /// <summary>The bar of a paused player is dragged to a stop and a fraction of the way through it (see <see cref="Playback.ScrubTo"/>).</summary>
     public event Action<int, double>? ScrubTo;
-    public event Action? ScrubEnd;
     /// <summary>A speed was chosen (one of <see cref="PlayerClock.Speeds"/>).</summary>
     public event Action<double>? Speed;
 
@@ -104,6 +102,18 @@ internal sealed class PlayerCard : Border
     /// <summary>The reader chose Compare (the button is there only on the reader's own card).</summary>
     public event Action? CompareClicked;
 
+    /// <summary>The reader folded or unfolded the step body.</summary>
+    public event Action<bool>? FoldChanged;
+
+    /// <summary>The reader dragged the card to a height, or put it back to its usual one (null).</summary>
+    public event Action<double?>? HeightChanged;
+
+    /// <summary>Starts at the height the card was dragged to last time, or at its usual one (null). It is kept inside what the window has room for when it is drawn.</summary>
+    internal void RestoreHeight(double? height) => _userHeight = height;
+
+    /// <summary>Restores the remembered folded state of the player strip.</summary>
+    internal static void RestoreFolded(bool folded) => s_folded = folded;
+
     // Whether the legend is open. It stays as the reader left it for as long as the app runs, and every card shares it, so the two cards of a comparison never disagree.
     private static bool s_legend;
     // Whether the step is hidden, leaving the chips and the controls. Kept the same way as the legend.
@@ -118,8 +128,13 @@ internal sealed class PlayerCard : Border
 
     private readonly bool _inPane;
     private PlayerView? _shown;
-    // The branch group whose Flow paths list is open (null when closed).
+    // The branch Flyout currently open above its progress-bar button (null when closed), and which branch group it belongs to so a redraw on the same step keeps it open.
+    private Flyout? _branchFlyout;
     private int? _branchGroup;
+    private bool _rebuilding;
+
+    /// <summary>The open flow-paths context window, if any (for tests).</summary>
+    internal Flyout? OpenBranchFlyout => _branchFlyout is { IsOpen: true } f ? f : null;
     private string? _compareOff;
     private string? _flowKey;
     private double? _userHeight;
@@ -234,6 +249,12 @@ internal sealed class PlayerCard : Border
         ApplyBodyHeight();
     }
 
+    internal void ResetHeight()
+    {
+        _userHeight = null;
+        ApplyBodyHeight();
+    }
+
     private void ApplyBodyHeight()
     {
         if (_bodyHost is null) return;
@@ -265,8 +286,9 @@ internal sealed class PlayerCard : Border
     /// the lane on show (the first lane outside the branch), which of how many it is, and a dot for each lane (see <see cref="Captions.LaneRows"/>); an "only if" is
     /// dashed. A cell says its lane and a group says what it means when you point at it.
     /// </summary>
-    private Control Bar(Progress progress, int now, IReadOnlyList<Change?>? changes, IReadOnlyList<string>? stepHints)
+    private Control Bar(Progress progress, int now, IReadOnlyList<Change?>? changes, IReadOnlyList<string>? stepHints, int? reopenBranch, out (Button Pick, Flyout Flyout)? reopenTarget)
     {
+        reopenTarget = null;
         _cells.Clear();
         _fill = null;
         var here = progress.Cells.FirstOrDefault(c => c.Stop == now);
@@ -359,21 +381,37 @@ internal sealed class PlayerCard : Border
                 Control footer;
                 if (branch && lanes.Count > 1)
                 {
-                    var groupIdx = group;
-                    var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-                    label.Children.Add(Icons.Make(Icons.ForKind("branch"), "chipicon", 11));
-                    label.Children.Add(new TextBlock { Text = BranchWords(lanes), FontSize = 10.5, TextTrimming = TextTrimming.CharacterEllipsis, Classes = { "muted" } });
-                    label.Children.Add(Icons.Make(Icons.ChevronUp, "chipicon", 10));
-                    var pick = new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(2, 0, 2, 1) };
+                    var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+                    label.Children.Add(Icons.Make(Icons.ForKind("branch"), "chipicon", 13));
+                    label.Children.Add(new TextBlock { Text = BranchWords(lanes), FontSize = 12, FontWeight = FontWeight.Medium, TextTrimming = TextTrimming.CharacterEllipsis });
+                    label.Children.Add(Icons.Make(Icons.ChevronUp, "chipicon", 12));
+                    var pick = new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(2, 2, 2, 4) };
                     pick.Classes.Add("branchpick");
-                    if (_branchGroup == groupIdx) pick.Classes.Add("on");
                     AutomationProperties.SetName(pick, "Flow paths");
                     ToolTip.SetTip(pick, "Choose flow path");
+                    var groupIdx = group;
+                    var flyout = new Flyout { Placement = PlacementMode.Top, ShowMode = FlyoutShowMode.Standard };
+                    flyout.FlyoutPresenterClasses.Add("lanelist");
+                    flyout.Content = LaneList(lanes, flyout);
+                    flyout.Opened += (_, _) =>
+                    {
+                        pick.Classes.Add("on");
+                        _branchFlyout = flyout;
+                        _branchGroup = groupIdx;
+                    };
+                    flyout.Closed += (_, _) =>
+                    {
+                        pick.Classes.Remove("on");
+                        if (_branchFlyout == flyout) _branchFlyout = null;
+                        if (!_rebuilding && _branchGroup == groupIdx) _branchGroup = null;
+                    };
+                    Avalonia.Controls.Primitives.FlyoutBase.SetAttachedFlyout(pick, flyout);
                     pick.Click += (_, _) =>
                     {
-                        _branchGroup = _branchGroup == groupIdx ? null : groupIdx;
-                        if (_shown is { } again) Show(again);
+                        if (flyout.IsOpen) flyout.Hide();
+                        else flyout.ShowAt(pick);
                     };
+                    if (reopenBranch == groupIdx) reopenTarget = (pick, flyout);
                     footer = pick;
                 }
                 else
@@ -400,8 +438,8 @@ internal sealed class PlayerCard : Border
     /// <summary>"1 step", "2 steps".</summary>
     private static string StepsWord(int n) => n == 1 ? "1 step" : $"{n} steps";
 
-    /// <summary>The list of every flow path of the branch: a clean indicator dot for the active path, the name and how many steps. A row goes to the path's first step.</summary>
-    private Control LaneList(IReadOnlyList<LaneRow> rows)
+    /// <summary>The context-window list of every flow path of the branch: a clean indicator dot for the active path, the name and how many steps. A row goes to the path's first step.</summary>
+    private Control LaneList(IReadOnlyList<LaneRow> rows, Flyout flyout)
     {
         var list = new StackPanel { Spacing = 2 };
         foreach (var r in rows)
@@ -421,25 +459,22 @@ internal sealed class PlayerCard : Border
             var first = r.First;
             row.Click += (_, _) =>
             {
-                _branchGroup = null;
+                flyout.Hide();
                 if (first >= 0) GoTo?.Invoke(first);
-                else if (_shown is { } again) Show(again);
             };
             list.Children.Add(row);
         }
-        var box = new Border { Child = new ScrollViewer { Content = list, MaxHeight = 8 * 32 + 8, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled }, Padding = new Thickness(4), CornerRadius = new CornerRadius(10), MaxWidth = 340, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(16, 8, 16, 0) };
-        box.Classes.Add("lanelist");
-        AutomationProperties.SetName(box, "Flow paths");
-        return box;
+        var scroll = new ScrollViewer { Content = list, MaxHeight = 8 * 32 + 8, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        AutomationProperties.SetName(scroll, "Flow paths");
+        return scroll;
     }
 
-    /// <summary>Esc closes the flow paths list while it is open, ahead of the reader's own keys (which would stop the flow).</summary>
+    /// <summary>Esc closes the flow paths context window while it is open, ahead of the reader's own keys (which would stop the flow).</summary>
     private void EscapeLanes(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || _branchGroup is null) return;
+        if (e.Key != Key.Escape || _branchFlyout is not { IsOpen: true } flyout) return;
         e.Handled = true;
-        _branchGroup = null;
-        if (_shown is { } again) Show(again);
+        flyout.Hide();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -591,12 +626,16 @@ internal sealed class PlayerCard : Border
     {
         var keyboard = KeyboardOnButton();
         var key = v.FlowId ?? v.FlowName;
+        var reopenBranch = _flowKey == key && _shown?.Stop == v.Stop ? _branchGroup : null;
+        _rebuilding = true;
+        _branchFlyout?.Hide();
+        _branchFlyout = null;
+        _rebuilding = false;
+        if (reopenBranch is null) _branchGroup = null;
         if (_flowKey != key)
         {
             _flowKey = key;
-            _userHeight = null;
             _flowSourceOpen = true;
-            _branchGroup = null;
         }
         _shown = v;
         if (every is not null) _every = every;
@@ -661,6 +700,7 @@ internal sealed class PlayerCard : Border
         var fold = Tool(s_folded ? Icons.ChevronUp : Icons.ChevronDown, null, () =>
         {
             s_folded = !s_folded;
+            FoldChanged?.Invoke(s_folded);
             if (_shown is { } again) Show(again);
         }, name: s_folded ? "Show the step" : "Hide the step");
         fold.Classes.Add("legendbutton");
@@ -716,9 +756,9 @@ internal sealed class PlayerCard : Border
     }
 
     /// <summary>The bar, which takes a click or a drag: during play a press starts the step from its beginning; while paused it seeks precisely.</summary>
-    private Control BarControl(PlayerView v)
+    private Control BarControl(PlayerView v, int? reopenBranch, out (Button Pick, Flyout Flyout)? reopenTarget)
     {
-        var bar = new Border { Background = Brushes.Transparent, Child = Bar(v.Progress, v.Stop, v.Changes, v.StepHints), Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(0, 5), VerticalAlignment = VerticalAlignment.Center };
+        var bar = new Border { Background = Brushes.Transparent, Child = Bar(v.Progress, v.Stop, v.Changes, v.StepHints, reopenBranch, out reopenTarget), Cursor = new Cursor(StandardCursorType.Hand), Padding = new Thickness(0, 5), VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(bar, "Step");
         AutomationProperties.SetHelpText(bar, $"Step {v.Stop + 1} of {v.Count}");
         bar.PointerPressed += (_, e) =>
@@ -730,8 +770,6 @@ internal sealed class PlayerCard : Border
             {
                 e.Pointer.Capture(this); // the card is rebuilt as the drag goes through the stops: the card, not the bar, keeps the pointer
                 _dragging = true;
-                // The cell under the pointer is read before the player holds: holding can rebuild the card (Pause becomes Play), and the new cells have no place yet.
-                ScrubStart?.Invoke();
                 if (hit is { } cell) ScrubTo?.Invoke(cell.Stop, cell.Fraction);
             }
             else if (hit is { } cell)
@@ -767,9 +805,17 @@ internal sealed class PlayerCard : Border
         };
         sash.Classes.Add("playersash");
         AutomationProperties.SetName(sash, "Resize flow player");
+        ToolTip.SetTip(sash, "Drag to resize, double-click to reset");
         sash.PointerPressed += (_, e) =>
         {
             if (!e.GetCurrentPoint(sash).Properties.IsLeftButtonPressed || _bodyHost is null) return;
+            if (e.ClickCount == 2)
+            {
+                ResetHeight();
+                HeightChanged?.Invoke(null);
+                e.Handled = true;
+                return;
+            }
             var root = TopLevel.GetTopLevel(this) as Visual ?? this;
             _resizing = true;
             _resizeStartY = e.GetPosition(root).Y;
@@ -792,6 +838,7 @@ internal sealed class PlayerCard : Border
             _resizing = false;
             sash.Classes.Remove("drag");
             e?.Pointer.Capture(null);
+            HeightChanged?.Invoke(_userHeight);
         }
         sash.PointerReleased += (_, e) => EndResize(e);
         sash.PointerCaptureLost += (_, _) => EndResize(null);
@@ -844,7 +891,7 @@ internal sealed class PlayerCard : Border
         }
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { auto, speeds, stop } };
         // Wide: one line with the bar taking the room between the buttons. Narrow: the bar on a row of its own, the buttons under it.
-        var bar = BarControl(v);
+        var bar = BarControl(v, _branchGroup, out var reopenTarget);
         var buttons = new Grid { Margin = new Thickness(0, 8, 0, 0), ColumnSpacing = 12 };
         if (narrow)
         {
@@ -925,10 +972,9 @@ internal sealed class PlayerCard : Border
         if (!s_folded) frame.Children.Add(ResizeSash());
         _bodyHost = new Border { Child = frame };
         ApplyBodyHeight();
-        if (_branchGroup is { } bg && (bg < 0 || bg >= v.Progress.Brackets.Count || v.Progress.Brackets[bg].Kind != "branch")) _branchGroup = null;
-        Control? above = _picker ?? (_branchGroup is { } g ? LaneList(Captions.LaneRows(v.Progress, g, v.Stop)) : null);
-        Child = above is null ? _bodyHost : new StackPanel { Spacing = 6, Children = { above, _bodyHost } };
+        Child = _picker is null ? _bodyHost : new StackPanel { Spacing = 6, Children = { _picker, _bodyHost } };
         IsVisible = true;
+        if (reopenTarget is { } reopen) reopen.Flyout.ShowAt(reopen.Pick);
         FollowFill();
         if (keyboard is { } had) Dispatcher.UIThread.Post(() => RestoreKeyboard(had));
     }
@@ -961,12 +1007,7 @@ internal sealed class PlayerCard : Border
         if (CellAt(CellBoxes(), p.X, p.Y) is { } hit) ScrubTo?.Invoke(hit.Stop, hit.Fraction);
     }
 
-    private void EndDrag()
-    {
-        if (!_dragging) return;
-        _dragging = false;
-        ScrubEnd?.Invoke();
-    }
+    private void EndDrag() => _dragging = false;
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
@@ -996,9 +1037,10 @@ internal sealed class PlayerCard : Border
     {
         _every = null;
         _flowKey = null;
-        _userHeight = null;
         _flowSourceOpen = true;
         _branchGroup = null;
+        _branchFlyout?.Hide();
+        _branchFlyout = null;
         _bodyHost = null;
         _filling?.Dispose();
         _filling = null;

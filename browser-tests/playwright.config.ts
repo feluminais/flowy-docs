@@ -10,7 +10,9 @@ export default defineConfig({
   outputDir: 'results',
   reporter: process.env.CI ? [['list'], ['html', { outputFolder: 'report', open: 'never' }]] : 'list',
   fullyParallel: true,
+  // The second try is there for its trace: a test that needs one still fails the run.
   retries: process.env.CI ? 1 : 0,
+  failOnFlakyTests: !!process.env.CI,
   // Autoplay starts on, but these tests step through flows one stop at a time, so the page opens with it turned off; player.spec.ts checks the default on a fresh page.
   use: {
     baseURL: `http://127.0.0.1:${port}`,

@@ -201,6 +201,18 @@ public class DocTabsTests
     }
 
     [AvaloniaFact]
+    public async Task The_flags_are_carried_out_on_a_window_that_shows_only_the_welcome_page()
+    {
+        TestApp.NoMotion();
+        var window = new Shell(null).NewWindow();
+        Assert.True(window.WelcomeShown);
+        var ran = window.ApplyAndShootAsync(LaunchOptions.Parse([]));
+        Settle(window);
+        await ran.WaitAsync(TimeSpan.FromSeconds(30)); // with no folder the reader never gets a size, and nothing may wait for one
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Closing_the_last_tab_brings_the_welcome_back_and_the_window_takes_the_next_folder()
     {
         TestApp.NoMotion();

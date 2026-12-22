@@ -1,3 +1,4 @@
+import { reducedMotion } from './reducedmotion.ts'
 import { useEffect, useRef, useState } from 'react'
 import { easedSpread, spreadProgress } from '../../src/core/lanes.ts'
 
@@ -15,7 +16,7 @@ export function useEasedSpread(goal: boolean): number {
   const [shown, setShown] = useState(target)
   useEffect(() => {
     if (progress.current === target) return
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reducedMotion()) {
       progress.current = target
       setShown(target)
       return

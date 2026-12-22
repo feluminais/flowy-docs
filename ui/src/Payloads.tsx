@@ -102,12 +102,13 @@ function BlockField({ title, block, onSave }: { title: 'Shape' | 'Example'; bloc
  * The edit form of one payload, folded away under its name: Name, About, Shape and Example, each saved when you leave it, and Delete. Delete takes it off the line
  * the form is under (`offLine`) and then out of the model; when another line or a step still names it, the refusal says which, and nothing is written.
  */
-export function PayloadForm({ model, id, run, offLine }: { model: Model; id: string; run: SaveEdit; offLine: (m: Model) => Model }) {
+export function PayloadForm({ model, id, run, offLine, onDelete }: { model: Model; id: string; run: SaveEdit; offLine: (m: Model) => Model; onDelete?: (text: string) => void }) {
   const [refused, setRefused] = useState<string>()
   const p = payloadsOf(model)[id]
   if (!p) return null
   const put = (fields: Omit<PayloadInput, 'id'>) => run(m => putPayload(m, { id, ...fields }))
   const block = (v: unknown): Block | undefined => (isMap(v) && typeof v.text === 'string' ? { text: v.text, ...(typeof v.language === 'string' ? { language: v.language } : {}) } : undefined)
+  const label = typeof p.name === 'string' && p.name !== '' ? p.name : id
   const remove = () => {
     try {
       deletePayload(offLine(model), id)
@@ -115,7 +116,7 @@ export function PayloadForm({ model, id, run, offLine }: { model: Model; id: str
       setRefused(e instanceof Error ? e.message : String(e))
       return
     }
-    void run(m => deletePayload(offLine(m), id))
+    void run(m => deletePayload(offLine(m), id)).then(saved => saved && onDelete?.(`Deleted payload ${label}.`))
   }
   return (
     <details className="payload payload-form">

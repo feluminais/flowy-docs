@@ -408,7 +408,7 @@ export function PartnerPicker({ partner, choices, comparedBy, hasNote, off, onPi
             {confirming && (
               <div className="partner-ask" role="alertdialog" aria-label="Remove the link and its note" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setConfirming(false) } }}>
                 <span>Remove the link and its note</span>
-                <button type="button" className="danger" onClick={() => { setConfirming(false); onRemove() }}>Remove</button>
+                <button type="button" onClick={() => { setConfirming(false); onRemove() }}>Remove</button>
                 <button type="button" className="primary" autoFocus onClick={() => setConfirming(false)}>Keep</button>
               </div>
             )}
