@@ -135,7 +135,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages # only what this project restores, so the cache below stays small
-    timeout-minutes: 45 # the whole suite with coverage takes 27 to 30 minutes on windows-latest, and 30 cut it off
+    timeout-minutes: 20 # it takes 7 to 11 minutes, so a run that needs 20 is stuck
     permissions:
       contents: read
       id-token: write # Codecov, as in the web job
