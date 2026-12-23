@@ -18,6 +18,38 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Whether the desktop job, the slowest one, has anything to check. The list below holds pages and pictures that nothing in desktop/ builds from or
+  # tests against; anything else runs the job, and so does a run whose earlier commit cannot be read (a new branch, a run started by hand).
+  changes:
+    name: changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      desktop: ${{ steps.paths.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # a pull request is checked out as its merge, whose first parent is the branch it goes into
+          persist-credentials: false
+      - id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }} # empty but for a push
+          DOCS: ^([^/]+\.md|LICENSE|docs/[^/]+\.md|docs/guide/.+|docs/images/.+)$
+        run: |
+          base=
+          if [ "$EVENT" = pull_request ]; then
+            base=HEAD^1
+          elif [ -n "$BEFORE" ] && git fetch --no-tags --depth=1 origin "$BEFORE"; then
+            base=$BEFORE
+          fi
+          desktop=true
+          if [ -n "$base" ] && files=$(git diff --name-only --no-renames "$base" HEAD) && [ -n "$files" ]; then
+            printf '%s\n' "$files"
+            grep -qvE "$DOCS" <<< "$files" || desktop=false
+          fi
+          echo "desktop=$desktop" | tee -a "$GITHUB_OUTPUT"
+
   web:
     name: web (${{ matrix.os }}, Node ${{ matrix.node }})
     strategy:
@@ -94,6 +126,8 @@ jobs:
 
   desktop:
     name: desktop (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -244,16 +278,20 @@ jobs:
           dotnet dotnet-sonarscanner end "/d:sonar.token=$SONAR_TOKEN"
 
   # The one check a branch rule needs to name. It is green only when every job above is, and it still runs when one of them failed.
+  # The desktop job may be skipped, but only when the changed paths said so.
   ok:
     name: ci passed
     if: always()
-    needs: [web, static, desktop, browser]
+    needs: [changes, web, static, desktop, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Every job succeeded
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          RESULTS: ${{ needs.changes.result }} ${{ needs.web.result }} ${{ needs.static.result }} ${{ needs.browser.result }}
+          DESKTOP: ${{ needs.desktop.result }}
+          DESKTOP_NEEDED: ${{ needs.changes.outputs.desktop }}
         run: |
-          echo "job results: $RESULTS"
+          echo "job results: $RESULTS, desktop: $DESKTOP (needed: $DESKTOP_NEEDED)"
           for r in $RESULTS; do [ "$r" = success ] || exit 1; done
+          [ "$DESKTOP" = success ] || { [ "$DESKTOP" = skipped ] && [ "$DESKTOP_NEEDED" = false ]; }
