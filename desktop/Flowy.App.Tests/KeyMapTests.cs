@@ -245,6 +245,8 @@ public class KeyMapTests
             Dispatcher.UIThread.RunJobs();
             var after = Snap(reader);
             lines.Add($"{c.Name} | {(handled ? "taken" : "left")} | {(before == after ? "same" : after)}");
+            window.Close(); // a case has a reader of its own, and all of them left open until the test ends hold 3 GB
+            Dispatcher.UIThread.RunJobs();
         }
         var dump = Environment.GetEnvironmentVariable("FLOWY_KEYMAP_DUMP");
         if (dump is not null) File.WriteAllLines(dump, lines);
