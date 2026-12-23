@@ -31,7 +31,7 @@ keeps a picture of every page.
 
 Three free services for public repositories read the same runs. None of them can turn "ci passed" red.
 
-- [Codecov](https://app.codecov.io/gh/feluminais/flowy-docs) takes the coverage and the test results (JUnit) from both systems, comments the coverage a
+- [Codecov](https://app.codecov.io/gh/feluminais/flowy-docs) takes the coverage (the C#'s from Linux alone) and the test results (JUnit) from both systems, comments the coverage a
   pull request changes, and lists the tests that fail on one run and pass on the next. CI signs in with GitHub's OIDC token, so it needs no secret.
   `npm run test:reports` writes the same files locally (`coverage/lcov.info`, `coverage/junit.xml`). Settings are in `codecov.yml`.
 - [SonarQube Cloud](https://sonarcloud.io/project/overview?id=feluminais_flowy-docs) runs as the `sonar` job: bugs, code smells, duplication and coverage on

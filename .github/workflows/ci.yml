@@ -117,7 +117,13 @@ jobs:
       - run: npm ci
       - run: dotnet restore desktop --locked-mode # the NuGet packages, transitive ones too, are the ones packages.lock.json names
       # A JUnit file per test project (desktop/test-results/Flowy.Tests.xml and Flowy.App.Tests.xml) for Codecov; the path is from each project's folder.
-      - run: dotnet test desktop --no-restore --collect:"XPlat Code Coverage" --results-directory desktop/coverage --logger "junit;LogFilePath=../test-results/{assembly}.xml"
+      # Both systems run the same tests, so the coverage is measured on the faster one alone.
+      - name: Tests with coverage
+        if: matrix.os == 'ubuntu-latest'
+        run: dotnet test desktop --no-restore --collect:"XPlat Code Coverage" --results-directory desktop/coverage --logger "junit;LogFilePath=../test-results/{assembly}.xml"
+      - name: Tests
+        if: matrix.os != 'ubuntu-latest'
+        run: dotnet test desktop --no-restore --logger "junit;LogFilePath=../test-results/{assembly}.xml"
       # The fast set again as the slowest machine would run it: at every pause of a test each wait under way ends and each reader is drawn again (docs/maintaining.md).
       # The run above is the other end, where nothing lands that a test did not ask for. Neither depends on how fast this runner is, so one system is enough.
       - name: Slow-machine run
@@ -143,6 +149,7 @@ jobs:
           disable_search: true
           flags: desktop-${{ runner.os }}
       - name: Coverage to Codecov
+        if: matrix.os == 'ubuntu-latest'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
