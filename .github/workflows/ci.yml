@@ -124,14 +124,20 @@ jobs:
       - name: Workflow syntax check
         run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color # the tag, and the image it named when pinned
 
+  # Four parts side by side, since one test process cannot use more than one core. The two Windows parts are each other's complement, so no class can
+  # fall between them, and every part but the slow-machine one sends its test results to Codecov.
   desktop:
-    name: desktop (${{ matrix.os }})
+    name: desktop (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - { os: ubuntu-latest, part: all with coverage }
+          - { os: ubuntu-latest, part: slow machine }
+          - { os: windows-latest, part: fast set, filter: 'Weight!=Heavy' }
+          - { os: windows-latest, part: heavy set, filter: 'Weight=Heavy' }
     runs-on: ${{ matrix.os }}
     env:
       NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages # only what this project restores, so the cache below stays small
@@ -157,20 +163,23 @@ jobs:
       # A JUnit file per test project (desktop/test-results/Flowy.Tests.xml and Flowy.App.Tests.xml) for Codecov; the path is from each project's folder.
       # Both systems run the same tests, so the coverage is measured on the faster one alone.
       - name: Tests with coverage
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.part == 'all with coverage'
         run: dotnet test desktop --no-restore --collect:"XPlat Code Coverage" --results-directory desktop/coverage --logger "junit;LogFilePath=../test-results/{assembly}.xml"
       - name: Tests
-        if: matrix.os != 'ubuntu-latest'
-        run: dotnet test desktop --no-restore --logger "junit;LogFilePath=../test-results/{assembly}.xml"
+        if: matrix.filter
+        env:
+          FILTER: ${{ matrix.filter }}
+        shell: bash
+        run: dotnet test desktop --no-restore --filter "$FILTER" --logger "junit;LogFilePath=../test-results/{assembly}.xml"
       # The fast set again as the slowest machine would run it: at every pause of a test each wait under way ends and each reader is drawn again (docs/maintaining.md).
-      # The run above is the other end, where nothing lands that a test did not ask for. Neither depends on how fast this runner is, so one system is enough.
+      # The runs above are the other end, where nothing lands that a test did not ask for. Neither depends on how fast this runner is, so one system is enough.
       - name: Slow-machine run
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.part == 'slow machine'
         env:
           FLOWY_TEST_SLOW: '1'
-        run: dotnet test desktop/Flowy.App.Tests --no-build --filter "Weight!=Heavy"
+        run: dotnet test desktop/Flowy.App.Tests --no-restore --filter "Weight!=Heavy"
       - name: Coverage
-        if: always() && matrix.os == 'ubuntu-latest'
+        if: always() && matrix.part == 'all with coverage'
         shell: bash
         run: |
           for f in desktop/coverage/*/coverage.cobertura.xml; do
@@ -178,7 +187,7 @@ jobs:
             echo "- $(grep -oE '<package name="[^"]+"' "$f" | head -1 | cut -d'"' -f2): $rates" >> "$GITHUB_STEP_SUMMARY"
           done
       - name: Test results to Codecov
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part != 'slow machine' }}
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
@@ -187,14 +196,14 @@ jobs:
           disable_search: true
           flags: desktop-${{ runner.os }}
       - name: Coverage to Codecov
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.part == 'all with coverage'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
           directory: desktop/coverage # one coverage.cobertura.xml per test project, each in a folder of its own
           flags: desktop
       - name: Keep the coverage for SonarQube Cloud
-        if: ${{ !cancelled() && matrix.os == 'ubuntu-latest' }}
+        if: ${{ !cancelled() && matrix.part == 'all with coverage' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-coverage
@@ -202,7 +211,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
       - name: Known vulnerabilities
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.part == 'all with coverage'
         shell: bash
         run: |
           dotnet list desktop/Flowy.slnx package --vulnerable --include-transitive | tee vulnerable.txt
