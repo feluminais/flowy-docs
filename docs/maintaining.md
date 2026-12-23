@@ -147,11 +147,14 @@ needs the .NET 10 SDK. The pieces:
   installer-side parts.
 - `Flowy.Tests` (xUnit): the Core, including parity with the TypeScript. `Flowy.App.Tests` (xUnit v3, Avalonia's headless platform):
   keys, clicks, the wheel, windows, the menu, single instance, Explorer entries (in a throwaway registry key, never the real one).
-  The whole suite takes about ten minutes and its memory grows as it goes (six gigabytes at the peak), so the classes that load the big demo,
+  One process runs its tests one at a time, about four and a half minutes for all of them, so the classes that load the big demo,
   play animations or drive whole panels carry `[Trait("Weight", "Heavy")]`. Give a new class that trait if it does the same.
+  Every window a test leaves open is closed when the test ends (`OpenWindows`); a test that opens one in a loop closes it in the loop,
+  since each keeps its reader and model in memory.
 
 ```bash
-dotnet test desktop --filter "Weight!=Heavy"                               # the fast set, for every change
+dotnet test desktop/Flowy.App.Tests --filter "FullyQualifiedName~ReaderTests"  # the classes of what you touched, while you work
+dotnet test desktop --filter "Weight!=Heavy"                               # the fast set, once before a change is done
 dotnet test desktop --filter "Weight=Heavy"                                # the heavy set, about once a day (CI runs all of it)
 FLOWY_TEST_SLOW=1 dotnet test desktop/Flowy.App.Tests --filter "Weight!=Heavy"  # the fast set as a slow machine runs it (below)
 dotnet test desktop                                                        # all of it
