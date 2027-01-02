@@ -183,12 +183,12 @@
     {
       "language": "python",
       "text": "orders = [o for o in db.query(Order) if o.total > 100]",
-      "html": "orders = [o <span class=\"hljs-keyword\">for</span> o <span class=\"hljs-keyword\">in</span> db.query(Order) <span class=\"hljs-keyword\">if</span> o.total &gt; <span class=\"hljs-number\">100</span>]"
+      "html": "orders = [o <span class=\"hljs-keyword\">for</span> o <span class=\"hljs-keyword\">in</span> db.<span class=\"hljs-title function_ invoke__\">query</span>(Order) <span class=\"hljs-keyword\">if</span> o.<span class=\"hljs-property\">total</span> &gt; <span class=\"hljs-number\">100</span>]"
     },
     {
       "language": "go",
       "text": "func (s *Server) Health(w http.ResponseWriter, r *http.Request) {",
-      "html": "<span class=\"hljs-function\"><span class=\"hljs-keyword\">func</span> <span class=\"hljs-params\">(s *Server)</span></span> Health(w http.ResponseWriter, r *http.Request) {"
+      "html": "<span class=\"hljs-function\"><span class=\"hljs-keyword\">func</span> <span class=\"hljs-params\">(s *Server)</span> <span class=\"hljs-title\">Health</span><span class=\"hljs-params\">(w http.ResponseWriter, r *http.Request)</span></span> {"
     },
     {
       "language": "rust",
@@ -203,7 +203,7 @@
     {
       "language": "bash",
       "text": "curl -sS -X POST https://api.example.com/orders -H \"Content-Type: application/json\" -d @order.json",
-      "html": "curl -sS -X POST https://api.example.com/orders -H <span class=\"hljs-string\">&quot;Content-Type: application/json&quot;</span> -d @order.json"
+      "html": "curl <span class=\"hljs-attr\">-sS</span> <span class=\"hljs-attr\">-X</span> POST https://api.example.com/orders <span class=\"hljs-attr\">-H</span> <span class=\"hljs-string\">&quot;Content-Type: application/json&quot;</span> <span class=\"hljs-attr\">-d</span> @order.json"
     },
     {
       "language": "powershell",
@@ -228,7 +228,7 @@
     {
       "language": "dockerfile",
       "text": "FROM node:22-alpine\nRUN npm ci --omit=dev",
-      "html": "<span class=\"hljs-keyword\">FROM</span> node:<span class=\"hljs-number\">22</span>-alpine\n<span class=\"hljs-keyword\">RUN</span><span class=\"language-bash\"> npm ci --omit=dev</span>"
+      "html": "<span class=\"hljs-keyword\">FROM</span> node:<span class=\"hljs-number\">22</span>-alpine\n<span class=\"hljs-keyword\">RUN</span><span class=\"language-bash\"> npm ci <span class=\"hljs-attr\">--omit</span>=dev</span>"
     },
     {
       "language": "markdown",
@@ -258,7 +258,7 @@
     {
       "language": "swift",
       "text": "let order = try await api.fetchOrder(id: orderID)",
-      "html": "<span class=\"hljs-keyword\">let</span> order <span class=\"hljs-operator\">=</span> <span class=\"hljs-keyword\">try</span> <span class=\"hljs-keyword\">await</span> api.fetchOrder(id: orderID)"
+      "html": "<span class=\"hljs-keyword\">let</span> order <span class=\"hljs-operator\">=</span> <span class=\"hljs-keyword\">try</span> <span class=\"hljs-keyword\">await</span> api.<span class=\"hljs-title function_ invoke__\">fetchOrder</span>(id: orderID)"
     }
   ],
   "unknown": {
