@@ -16,7 +16,7 @@ namespace Flowy.App.Tests;
 /// <summary>
 /// A redraw changes nothing the reader can see. The reader is drawn again whenever a file changes on disk or work ends late, at a moment nobody chose, so what a
 /// person has done to the screen must not live only in controls a redraw makes again: the keyboard where Tab put it, how far a list is scrolled, the text being
-/// typed. Each test here runs over every scene (<see cref="Scenes"/>): every tab of the rails, taken from <see cref="PanelTab"/> so a new one is covered the day
+/// typed, the button held down. Each test here runs over every scene (<see cref="Scenes"/>): every tab of the rails, taken from <see cref="PanelTab"/> so a new one is covered the day
 /// it is added, and the other things that can be open. A new panel or overlay gets a scene.
 /// </summary>
 public class RedrawTests
@@ -192,6 +192,42 @@ public class RedrawTests
             else if (!now.Classes.Contains(":focus-visible")) lost.Add($"{was}\n    -> the same control, without its focus ring");
         }
         Assert.True(lost.Count == 0, $"{scene}: the keyboard moved or lost its ring on {lost.Count} of {count} controls:\n  {string.Join("\n  ", lost)}");
+    }
+
+    /// <summary>
+    /// A button acts when it is let go, so one that a redraw makes again meanwhile loses its click. Each button a redraw would make again is held down through one and let go
+    /// outside the window, which clicks nothing and keeps the scene; the last is let go where it was pressed.
+    /// </summary>
+    [AvaloniaTheory]
+    [MemberData(nameof(Scenes))]
+    public void A_redraw_leaves_a_button_that_is_held_down_to_take_its_click(string scene)
+    {
+        var (temp, window, reader) = Open(scene);
+        using var _ = temp;
+        Button? Under(Point at) => (window.InputHitTest(at) as Visual)?.FindAncestorOfType<Button>(includeSelf: true);
+        var buttons = window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled)
+            .Select(b => (Button: b, At: b.TranslatePoint(new Point(b.Bounds.Width / 2, b.Bounds.Height / 2), window)!.Value))
+            .Where(b => ReferenceEquals(Under(b.At), b.Button)).ToList();
+        Redraw(window, reader);
+        var remade = buttons.Where(b => !b.Button.IsAttachedToVisualTree()).Select(b => b.At).ToList();
+        var lost = new List<string>();
+        for (var i = 0; i < remade.Count; i++)
+        {
+            var clicks = 0;
+            var last = i == remade.Count - 1;
+            window.MouseDown(remade[i], MouseButton.Left);
+            if (Under(remade[i]) is not { } held) { lost.Add($"no button at {remade[i]}"); continue; }
+            var was = Describe(held, window);
+            held.Click += (_, _) => clicks++;
+            reader.DrawAgain();
+            Dispatcher.UIThread.RunJobs();
+            if (!held.IsPressed) lost.Add($"{was}: no longer held");
+            window.MouseUp(last ? remade[i] : new Point(-50, -50), MouseButton.Left);
+            if (clicks != (last ? 1 : 0)) lost.Add($"{was}: clicked {clicks} times");
+            EditModeTests.Settle(window);
+            if (!last && held.IsAttachedToVisualTree()) lost.Add($"{was}: the redraw that waited never came");
+        }
+        Assert.True(lost.Count == 0, $"{scene}: of the {remade.Count} buttons a redraw makes again, these did not act as held:\n  {string.Join("\n  ", lost)}");
     }
 
     [AvaloniaTheory]

@@ -509,12 +509,38 @@ public class PlayerSizeTests
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();
         }
+        toggle = Named(reader.Card, "Flow source")!; // git's answer about the repo may have drawn the card again just before the press
         Assert.True(toggle.IsPressed);
         var scale = toggle.RenderTransform?.Value.M11 ?? 1;
         Assert.True(scale == 1, $"the pressed heading is scaled to {scale}");
         window.MouseUp(at, MouseButton.Left);
         Settle(window);
         Assert.Equal("Collapsed", AutomationProperties.GetItemStatus(Named(reader.Card, "Flow source")!));
+    }
+
+    /// <summary>What comes by itself while a button is held down, here Autoplay's next step, waits for the click: Next goes one step on, not two, and is not lost.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Autoplay_waits_while_Next_is_held_down(bool withSpace)
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        using var clock = new CompareTests.ManualClock();
+        reader.Play("checkout", 0);
+        Click(reader.Card, "Autoplay");
+        Settle(window);
+        var next = Named(reader.Card, "Next")!;
+        var at = next.TranslatePoint(new Point(next.Bounds.Width / 2, next.Bounds.Height / 2), window)!.Value;
+        next.Focus(NavigationMethod.Tab);
+        if (withSpace) window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        else window.MouseDown(at, MouseButton.Left);
+        clock.Pass(MotionMath.Dwell + MotionMath.Gap + 500);
+        Assert.Equal(0, reader.PlayingStep);
+        if (withSpace) window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        else window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, reader.PlayingStep);
     }
 
     [AvaloniaFact]

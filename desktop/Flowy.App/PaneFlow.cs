@@ -33,7 +33,7 @@ internal sealed class PaneFlow
         _flowId = flowId;
         _canvas = canvas;
         _player = player;
-        _playback = new Playback(new PlaybackHooks(PlayWhere, () => _canvas.StepMoving, Draw, _canvas.Clock.After, _canvas.Clock));
+        _playback = new Playback(new PlaybackHooks(PlayWhere, () => _canvas.StepMoving, Draw, (ms, then) => _canvas.Clock.After(ms, () => HeldButton.After(_player, then)), _canvas.Clock));
         _player.Back += () => Step(-1);
         _player.Next += () => Step(1);
         _player.GoTo += GoTo;
@@ -175,7 +175,7 @@ internal sealed class PaneFlow
         if (shown is not null)
         {
             var runs = FlowStage.RunsOf(model, view, flow, stops, index, shown, plans, _lineStyle);
-            if (runs.Count > 0) _canvas.PlaySteps(runs, () => _playback.Settled(key));
+            if (runs.Count > 0) _canvas.PlaySteps(runs, () => HeldButton.After(_player, () => _playback.Settled(key)));
         }
         _playback.ArmAuto();
     }

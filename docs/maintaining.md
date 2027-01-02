@@ -169,7 +169,7 @@ zoom), `--lines curved`, `--theme dark`, `--size 1100x700`, `--sketch group-orde
 `docs/images/desktop-*.png`. `FLOWY_REDUCE_MOTION=1` turns animation off.
 
 **No test may depend on how fast the machine is.** A test that passes here and fails on a busy CI runner has nearly always found a bug in the app: something
-landed between two actions (a wait ended, the reader was drawn again) and threw away what the person had done. Three things keep such bugs out of CI:
+landed between two actions (a wait ended, the reader was drawn again) and threw away what the person had done. Four things keep such bugs out of CI:
 
 - The app's waits go through `Later.After` (the wait before a click on a box opens its panel, a notice that goes by itself), never a `DispatcherTimer` of their
   own. In the tests they run on a clock moved by hand: no wait ends unless the test says how long passes (`TestApp.Pass(300)`), and each test starts with none
@@ -181,6 +181,8 @@ landed between two actions (a wait ended, the reader was drawn again) and threw 
   keyboard where Tab put it, a list scrolled where it was and the text being typed. `ReaderView` keeps the keyboard through its own redraws
   (`KeyboardFocus.Keep`); a panel that draws itself again for its own reasons has to do the same, and what a person opened or typed belongs in the panel's
   fields, not only in controls it makes again (`Paging.Fill` with `kept`, `FieldBox.Sync`). A new panel or overlay gets a scene in `RedrawTests`.
+- A button acts when it is let go, so one that is drawn again while it is held loses its click. What comes by itself (git's answer, a change on disk, the end of a
+  step, Autoplay) goes through `HeldButton.After`, which waits until the button is up.
 
 A test that fails on CI and passes on a rerun is not noise. Reproduce it by forcing the late event in a test (advance the clock, call `DrawAgain`, redraw in
 the middle of a save), fix what it breaks in the app, and keep that test.

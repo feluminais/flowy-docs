@@ -116,11 +116,11 @@ internal sealed class DocTab : IDisposable
         if (problem is not null) Reader.SetBanner(problem);
         TakeName(folder);
 
-        disk.Loaded += read =>
+        disk.Loaded += read => HeldButton.After(Reader, () => // a click acts on what was on show when the button went down
         {
             Reader.Reload(read);
             TakeName(read);
-        };
+        });
         disk.Failed += Reader.SetBanner;
         disk.Watch(work => Dispatcher.UIThread.Post(work));
     }

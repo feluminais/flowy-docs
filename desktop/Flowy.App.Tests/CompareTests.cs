@@ -607,6 +607,28 @@ public class CompareTests
     }
 
     [AvaloniaFact]
+    public void Autoplay_of_a_pane_waits_while_its_Next_is_held_down()
+    {
+        var (temp, window, reader) = Open();
+        using var _ = temp;
+        reader.OpenCompareById("refund", "refund-not-recorded");
+        EditModeTests.Settle(window);
+        using var clock = new ManualClock();
+        var pane = reader.CompareShown!.Panes[0];
+        pane.Step(1);
+        ClickBar(FindButton(pane.Card, "Autoplay"));
+        EditModeTests.Settle(window);
+        var next = FindButton(pane.Card, "Next");
+        var at = next.TranslatePoint(new Point(next.Bounds.Width / 2, next.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(at, MouseButton.Left);
+        clock.Pass(MotionMath.Dwell + MotionMath.Gap + 500);
+        Assert.Equal(1, pane.StopNow);
+        window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(2, pane.StopNow);
+    }
+
+    [AvaloniaFact]
     public void Reduced_motion_cuts_the_swap_at_once()
     {
         var (temp, window, reader) = Open();

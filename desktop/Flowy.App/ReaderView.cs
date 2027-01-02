@@ -215,7 +215,7 @@ internal sealed partial class ReaderView : Grid, IDisposable
         };
         _perf = new PerfSession(new PerfHooks(() => _folder?.Runs, snap => ApplyLoad(snap), () => _perfPanel.SnapSlider(),
             (places, active) => _perfPanel.SetPlaces(places, active, false), frame => TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ => frame()), () => Still));
-        _playback = new Playback(new PlaybackHooks(() => Comparing ? null : PlayWhere(), () => _canvas.StepMoving, Refresh, _canvas.Clock.After, _canvas.Clock));
+        _playback = new Playback(new PlaybackHooks(() => Comparing ? null : PlayWhere(), () => _canvas.StepMoving, Refresh, (ms, then) => _canvas.Clock.After(ms, () => HeldButton.After(this, then)), _canvas.Clock));
         _playback.AutoToggled += on => AutoplayPicked?.Invoke(on);
         _playback.SpeedChanged += speed => SpeedPicked?.Invoke(speed);
         WirePerformance();
@@ -486,8 +486,11 @@ internal sealed partial class ReaderView : Grid, IDisposable
             var codeBase = await Task.Run(() => CodeLinks.BaseFor(FolderLoader.RepoRoot(dir)));
             if (_folder is null || _dir != dir || ticket != _codeBaseAsked) return;
             _codeBase = codeBase;
-            Refresh();
-            Sources.Refresh();
+            HeldButton.After(this, () =>
+            {
+                Refresh();
+                Sources.Refresh();
+            });
         }
         catch (Exception e)
         {
@@ -630,8 +633,13 @@ internal sealed partial class ReaderView : Grid, IDisposable
     /// <summary>Draws the reader again as it is, as a change on disk or work that ends late does. For the tests: a redraw must change nothing the reader can see.</summary>
     internal void DrawAgain() => Refresh();
 
-    /// <summary>Draws everything as it is now. The keyboard stays on the control that had it, also when the redraw makes that control again (<see cref="KeyboardFocus.Keep"/>).</summary>
-    private void Refresh()
+    /// <summary>
+    /// Draws everything as it is now, or once the button held down is up (<see cref="HeldButton"/>). The keyboard stays on the control that had it, also when the redraw makes
+    /// that control again (<see cref="KeyboardFocus.Keep"/>).
+    /// </summary>
+    private void Refresh() => HeldButton.After(this, DrawKeepingKeyboard);
+
+    private void DrawKeepingKeyboard()
     {
         var keyboard = KeyboardFocus.Keep(this);
         Draw();

@@ -98,7 +98,7 @@ internal sealed partial class ReaderView
         {
             var runs = FlowStage.RunsOf(model, view, playing.Flow, StopsOf(playing.Flow), index, shown, plans, LineStyle);
             if (runs.Count > 0)
-                _canvas.PlaySteps(runs, () => _playback.Settled(key));
+                _canvas.PlaySteps(runs, () => HeldButton.After(this, () => _playback.Settled(key)));
         }
         _playback.ArmAuto();
     }
